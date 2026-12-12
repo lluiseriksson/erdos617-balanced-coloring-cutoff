@@ -52,7 +52,7 @@ Let $P(r)$ be the statement that in every $r$-coloring of the edges of the compl
 \[
 r \;\ge\; 2^{54},
 \]
-a reduction by a factor exceeding $64$ below the previous $2^{60}$ record (with exact certified scale $R S^2 = 30{,}500 \cdot 768{,}000^2 = 17{,}989{,}632{,}000{,}000{,}000 < 2^{54}$).
+a $64\times$ reduction in the power-of-two cutoff below the previous $2^{60}$ record (exact certified scale $R S^2 = 30{,}500 \cdot 768{,}000^2 = 17{,}989{,}632{,}000{,}000{,}000 < 2^{54}$, a $64.08\times$ reduction below $2^{60}$).
 
 The improvement comes from seven exact structural sharpenings: (1)~integrating the width potential $F(z)$ explicitly on the breakpoint-free interval $[u_0/K, 1/K]$, raising the width-integral saving from $1/4$ to $> 0.555$; (2)~replacing fixed two-draw representative sampling with a randomized $1$-or-$2$-draw rule of optimal redraw probability $\alpha = t/(\sigma(1-t))$, reducing the marginal selection factor $J$ from $2.01$ to $\approx 1.30$ and the representative-conflict constant $b$ from $2.76$ to $\approx 1.83$; (3)~summing the $O(1/r)$ residual in the normalized row-charge bound globally rather than absorbing $1/r \le x_i$; (4)~decoupling the oversampling (Choice~1) and stability (Choice~2) parameter sets, sharpening the signed-count variance via exact Tur\'an-residual cancellation $\E[rH(H-1)] + \Var(v) < r(1+C)^2 s^2$, and splitting $(\E[D_I]-z)^2/2$ into exact sign cases; (5)~decoupling $|W \setminus G_0|/r$ from $Z = V + X$ by Chebyshev--Markov concentration and certifying $(V,X)$ simultaneously across $16$ exact rational subintervals; (6)~sharpening the third-moment load denominator from $v(v-t)(v-2t)$ to the exact elementary symmetric minimum $6t^2(v-2t)$; and (7)~selecting an adaptive auxiliary threshold $\theta_a(\omega) = \frac{1}{3} + \frac{1}{2}e_a(\omega) + q_a$ paired with exact three-case pricing.
 
@@ -69,7 +69,7 @@ The condition fails for $r=2$ on the $5$-cycle $C_5$ inside $K_5$, while $K_{r^2
 
 For large $r$, recent progress rapidly drove down the effective cutoff $R_0$ such that $P(r)$ holds for all $r \ge R_0$. Sneiderman and GPT-6.2 Astra~\cite{SA617c} introduced a weighted-width selection, sampling-and-repair conflict graph, and signed Tur\'an count to obtain $R_0 = 2^{143}$. Iqbal~\cite{Iqb2026g} incorporated a two-clique degree filter to reach $R_0 = 2^{112}$. Milo~\cite{Mil2026b} retained the repaired-partition variance and crossing edges directly in the signed count and paired a fixed exterior degree cap with a third-moment simultaneous extension and two-type clique pricing, slashing the cutoff from $2^{112}$ to $2^{60}$ (reducing the scale dependence from $r \gtrsim s^4$ to $r \ge R s^2$).
 
-Our main theorem sharpens the cutoff by more than six full binary orders of magnitude (over $64\times$) and provides the first standalone pure-\code{Init} Lean~4.36.0 verification of the algebraic identities and complete exact rational certificate.
+Our main theorem lowers the power-of-two cutoff by six binary orders of magnitude (a $64\times$ reduction; $64.08\times$ on the exact scale $R S^2$) and provides the first standalone pure-\code{Init} Lean~4.36.0 verification of the algebraic identities and complete exact rational certificate.
 
 \begin{theorem}[Main Theorem]\label{thm:main}
 For every integer $r \ge 2^{54}$, in every $r$-coloring of the edges of $K_{r^2+1}$, some $r+1$ vertices miss at least one color.
@@ -87,7 +87,7 @@ Reference & Cutoff $R_0$ & Gain & Verification \\
 Sneiderman \& GPT-6.2 Astra~\cite{SA617c} (Nov 2026) & $2^{143}$ & --- & Paper + numeric check \\
 Iqbal~\cite{Iqb2026g} (10 Dec 2026) & $2^{112}$ & $2^{31}\times$ & Python verification \\
 Milo~\cite{Mil2026b} (11 Dec 2026) & $2^{60}$ & $2^{52}\times$ & Exact \code{Fraction} Python (no Lean) \\
-\textbf{This work (12 Dec 2026)} & $\mathbf{2^{54}}$ & $\mathbf{>64\times}$ & \textbf{AST-(0,0,0) Python + 50-digit HP + Pure-\code{Init} Lean~4.36} \\
+\textbf{This work (12 Dec 2026)} & $\mathbf{2^{54}}$ & $\mathbf{64\times}$ & \textbf{AST-(0,0,0) Python + 50-digit HP + Pure-\code{Init} Lean~4.36} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -187,7 +187,11 @@ Next, select a maximal family of $q_1$ nonadjacent pairs of target vertices, eac
 \]
 real vertices. Together with the $2q_1$ mutually independent endpoints, this forms a target-independent set of size at most $r$, forcing $\sum_{\text{short}}(1 - m_i/b_0) \ge q_1$, and hence $\sum_{\text{short}} m_i \le b_0(F - q_1) \le (1-\varepsilon)r(F - q_1)$.
 
-Restore the untruncated long cliques $\{C_i\}$. For each long clique $C_i$, set $x_i := 1 - |C_i|/r \ge 0$, $x'_i := x_i + (b_i)_+/r$, and let $y_i$ be the number of target edges from $C_i$ outside its raw part divided by $r^2$. Accounting for all $r^2+1$ vertices across pruned vertices ($p_0 r$), endpoint neighbors ($\le 2\tau q_1 r$), chosen raw parts ($q_1 r + \sum_{\text{ch}} b_i$), surviving short lists ($\le (1-\varepsilon)r(F - q_1)$), and long cliques ($\sum_{\text{long}}(1 - x_i)r$, of which there are $r - q_1 - F$), we cancel $r^2$ and $q_1 r$ to obtain
+Restore the untruncated long cliques $\{C_i\}$. For each long clique $C_i$, set $x_i := 1 - |C_i|/r \ge 0$, $x'_i := x_i + (b_i)_+/r$, and let $y_i$ be the number of target edges from $C_i$ outside its raw part divided by $r^2$. Summing the $r^2 + 1$ vertices across pruned vertices ($p_0 r$), endpoint neighbors in unchosen parts ($\le 2\tau q_1 r$), chosen raw parts ($q_1 r + \sum_{\text{ch}} b_i$), surviving short lists ($\le (1-\varepsilon)r(F - q_1)$), and the $r - q_1 - F$ long cliques ($\sum_{\text{long}}(1 - x_i)r$) gives
+\[
+r^2 + 1 \;\le\; p_0 r + 2\tau q_1 r + q_1 r + \sum_{\text{ch}} b_i + (1 - \varepsilon)r(F - q_1) + (r - q_1 - F)r - r\sum_{\text{long}} x_i.
+\]
+Canceling $r^2$, $q_1 r$, and $F r$ yields
 \[
 r\sum_{\text{long}} x_i + \varepsilon F r + (1 - \varepsilon - 2\tau) q_1 r \;\le\; p_0 r + \sum_{\text{ch}} b_i - 1.
 \]
@@ -617,7 +621,7 @@ The Lean~4.36.0 development formally verifies the complete algebraic core ($15$ 
 \end{remark}
 
 \begin{remark}[Structural envelope of the $r \ge R s^2$ framework]
-Continuous optimization over all $17$ real parameters in our sharpened architecture yields $\log_2(R S^2) \approx 53.84$ (versus $53.998$ for our clean rational certificate), indicating that $2^{54}$ lies near the intrinsic floor of the repaired-graph signed-count method: the quadratic scale $r \ge R s^2$ arises directly from the Tur\'an residual $r H(H-1)$ in~\eqref{eq:signed}, while Tur\'an's theorem on bipartite heavy--light load configurations shows that the arc-conflict coefficient $1/(4\rho L)$ in Lemma~\ref{lem:repaired} is sharp in general. Breaking significantly below $2^{50}$ will therefore require a new structural mechanism beyond independent random circle arcs and quadratic signed counts.
+Continuous optimization over all $17$ real parameters in our sharpened architecture yields $\log_2(R S^2) \approx 53.84$ (versus $53.998$ for our clean rational certificate), indicating that $2^{54}$ lies near the intrinsic floor of the repaired-graph signed-count method: the quadratic scale $r \ge R s^2$ arises directly from the Tur\'an residual $r H(H-1)$ in~\eqref{eq:signed}, while the arc-conflict coefficient $1/(4\rho L)$ in Lemma~\ref{lem:repaired} is sharp in general: if $N_H$ vertices have load $L$ (excess $L - \rho$) and $N_L$ vertices have load $\rho + \delta$ ($\delta > 0$), then no heavy vertex can coexist in an independent set with more than $\lfloor \rho/\delta \rfloor$ light vertices, and for $\delta \to 0^+$ with $L - \rho + \delta > L$ every heavy--light pair must conflict, requiring $N_H N_L = S_H N_L / L$ edges whose maximum under $\rho N_L + S_H = S$ equals $S^2/(4\rho L)$. Breaking significantly below $2^{50}$ will therefore require a new structural mechanism beyond independent random circle arcs and quadratic signed counts.
 \end{remark}
 
 \begin{thebibliography}{9}

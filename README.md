@@ -1,16 +1,16 @@
 # Erdős–Gyárfás Balanced-Coloring Problem (#617): Cutoff $r \ge 2^{54}$
 
-Exact rational certificate, AST-pure zero-float Python verifier, 50-digit high-precision audit, and standalone pure-`Init` Lean 4.36.0 formalization proving:
+Exact rational certificate, AST-pure zero-float Python verifier, 50-digit high-precision audit, and standalone pure-`Init` Lean 4.36.0 verification proving:
 
 > **Theorem.** For every integer $r \ge 2^{54}$, in every $r$-coloring of the edges of $K_{r^2+1}$, some $r+1$ vertices miss at least one color.
 
-This improves the effective cutoff for Erdős Problem #617 (`teorth/optimizationproblems` Constant `101a`) by a factor exceeding $64\times$ over the previous $2^{60}$ record (`[Mil2026b]`, 11 Dec 2026), with exact certified scale:
+This lowers the power-of-two cutoff for Erdős Problem #617 (`teorth/optimizationproblems` Constant `101a`) by $64\times$ below the previous $2^{60}$ record (`[Mil2026b]`, 11 Dec 2026), with exact certified scale:
 $$R \cdot S^2 = 30{,}500 \times 768{,}000^2 = 17{,}989{,}632{,}000{,}000{,}000 < 2^{54} = 18{,}014{,}398{,}509{,}481{,}984.$$
 
 ## Key Structural Sharpenings
 1. **Breakpoint-free width-integral saving:** Integrating $F(z) = Kz + Q/(Kz)$ explicitly on $[u_0/K, 1/K]$ raises the width-integral saving from $1/4$ to $> 0.555$.
 2. **Randomized 1-or-2 draw representative sampling:** Redrawing after a neighbor hit with optimal probability $\alpha = t / (\sigma(1-t)) \approx 0.30$ preserves $\mathrm{rej} + t\cdot\mathrm{acc} \le q_y$ while reducing $J$ from $2.01$ to $\approx 1.30$ and $b$ from $2.76$ to $\approx 1.83$.
-3. **Global $O(1/r)$ summation in Equation (4):** Eliminates the $1/r \le x_i$ overhead ($\approx 12\%$ charge reduction).
+3. **Global $O(1/r)$ summation in normalized row charge:** Eliminates the $1/r \le x_i$ overhead ($\approx 12\%$ charge reduction).
 4. **Decoupled Choice 1 / Choice 2 parameters & exact Turán-residual cancellation:** $\mathbb{E}[rH(H-1)] + \operatorname{Var}(v) < r(1+C)^2 s^2$, plus exact two-case $(\mathbb{E}[D_I] - z)^2/2$ splitting.
 5. **Chebyshev–Markov decoupling & simultaneous $(V, X)$ coupling:** Decouples $|W \setminus G_0|/r \le c + \varepsilon_\delta$ from $V + X \le Z_0$ and certifies the extension union bound jointly across 16 exact rational subintervals.
 6. **Exact $e_3$ elementary symmetric load bound:** $e_3(U) \ge t^2(\mathrm{load} - 2t)$, sharpening the denominator from $v(v-t)(v-2t)$ to $6t^2(\mathrm{load} - 2t)$.
@@ -28,12 +28,12 @@ python python/hp_check.py
 # 3. Full test suite (21/21 tests, 16 negative controls, Lean-Python constant parity)
 pytest -W error -v tests/test_verify.py
 
-# 4. Standalone pure-Init Lean 4.36.0 kernel verification (0 Mathlib, 0 sorryAx, 0 Classical.choice, 0 native_decide)
+# 4. Standalone pure-Init Lean 4.36.0 kernel verification (27 theorems, 0 Mathlib, 0 sorryAx, 0 Classical.choice, 0 native_decide)
 cd lean && lake build && lake env lean Erdos617/AuditAxioms.lean
 ```
 
-## Scope of Lean 4 Formalization
-The standalone pure-`Init` Lean 4.36.0 library (`lean/Erdos617/`) formally verifies all 15 universal integer/combinatorial identities and inequalities (`PolyIdentities.lean`) and all 8 modular certificate theorems (`Certificate.lean`, certifying every scalar/subinterval inequality and $R S^2 \le 2^{54}$ inside the Lean kernel via `decide`, with `#print axioms` $\subseteq \{\text{propext}, \text{Quot.sound}\}$). The graph-theoretic reductions, Graf–Harris–Haxell Theorem 7, and probabilistic expectation/Markov/Chebyshev steps are proved in `paper/main.pdf`.
+## Scope of Lean 4 Verification
+The standalone pure-`Init` Lean 4.36.0 library (`lean/Erdos617/`) formally verifies all 15 universal integer/combinatorial identities and inequalities (`PolyIdentities.lean`), 4 inductive combinatorial theorems (`Combinatorics.lean`, including the independent transversal recurrence and arbitrary-list double-counting contradiction), and all 8 modular certificate theorems (`Certificate.lean`, certifying every scalar/subinterval inequality and $R S^2 \le 2^{54}$ inside the Lean kernel via `decide`, with `#print axioms` $\subseteq \{\text{propext}, \text{Quot.sound}\}$). The graph-theoretic reductions, Graf–Harris–Haxell Theorem 7, and probabilistic expectation/Markov/Chebyshev steps are proved self-containedly in `paper/main.pdf`.
 
 ## Attribution
 Builds on Erdős & Gyárfás (1999), Füredi (2015), Graf–Harris–Haxell (2019), Sneiderman & GPT-6.2 Astra (`cutoff-2026-11-27`, $2^{143}$), Iqbal (`erdos617_cutoff112`, $2^{112}$), and Milo (`milo417/optimizationproblems-certificates/c101a`, $2^{60}$).

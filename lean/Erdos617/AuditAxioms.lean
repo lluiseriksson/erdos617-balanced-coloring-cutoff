@@ -23,3 +23,7 @@ import Erdos617
 #print axioms Erdos617.section6_chebyshev_and_intervals_valid
 #print axioms Erdos617.section7_pricing_valid
 #print axioms Erdos617.full_certificate_valid
+#print axioms Erdos617.transversal_step_ratio
+#print axioms Erdos617.transversal_positive_all
+#print axioms Erdos617.row_net_sum_le
+#print axioms Erdos617.section7_double_count_contradiction

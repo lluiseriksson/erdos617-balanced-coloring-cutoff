@@ -19,7 +19,7 @@
   linkcolor=blue!60!black,
   citecolor=green!45!black,
   urlcolor=blue!70!black,
-  pdftitle={Sharp Cutoff 2-to-the-54 for the Erdos-Gyarfas Balanced-Coloring Problem (617)},
+  pdftitle={An Improved Cutoff 2-to-the-54 for the Erdos-Gyarfas Balanced-Coloring Problem (617)},
   pdfauthor={Lluis Eriksson}
 }
 
@@ -40,7 +40,7 @@
 \newcommand{\Q}{\mathbb{Q}}
 \newcommand{\N}{\mathbb{N}}
 
-\title{\textbf{Sharp Cutoff $2^{54}$ for the Erd\H{o}s--Gy\'arf\'as Balanced-Coloring Problem (\#617) via Randomized Redraw Sampling, Breakpoint-Free Width Integration, and Exact Pure-\code{Init} Lean~4 Verification}}
+\title{\textbf{An Improved Cutoff $2^{54}$ for the Erd\H{o}s--Gy\'arf\'as Balanced-Coloring Problem (\#617) via Randomized Redraw Sampling, Breakpoint-Free Width Integration, and Pure-\code{Init} Lean~4 Certificate Verification}}
 \author{Llu\'is Eriksson}
 \date{December 12, 2026}
 
@@ -56,7 +56,7 @@ a $64\times$ reduction in the power-of-two cutoff below the previous $2^{60}$ re
 
 The improvement comes from seven exact structural sharpenings: (1)~integrating the width potential $F(z)$ explicitly on the breakpoint-free interval $[u_0/K, 1/K]$, raising the width-integral saving from $1/4$ to $> 0.555$; (2)~replacing fixed two-draw representative sampling with a randomized $1$-or-$2$-draw rule of optimal redraw probability $\alpha = t/(\sigma(1-t))$, reducing the marginal selection factor $J$ from $2.01$ to $\approx 1.30$ and the representative-conflict constant $b$ from $2.76$ to $\approx 1.83$; (3)~summing the $O(1/r)$ residual in the normalized row-charge bound globally rather than absorbing $1/r \le x_i$; (4)~decoupling the oversampling (Choice~1) and stability (Choice~2) parameter sets, sharpening the signed-count variance via exact Tur\'an-residual cancellation $\E[rH(H-1)] + \Var(v) < r(1+C)^2 s^2$, and splitting $(\E[D_I]-z)^2/2$ into exact sign cases; (5)~decoupling $|W \setminus G_0|/r$ from $Z = V + X$ by Chebyshev--Markov concentration and certifying $(V,X)$ simultaneously across $16$ exact rational subintervals; (6)~sharpening the third-moment load denominator from $v(v-t)(v-2t)$ to the exact elementary symmetric minimum $6t^2(v-2t)$; and (7)~selecting an adaptive auxiliary threshold $\theta_a(\omega) = \frac{1}{3} + \frac{1}{2}e_a(\omega) + q_a$ paired with exact three-case pricing.
 
-Every universal polynomial identity, convexity compression lemma, exact rational logarithm and square-root enclosure, and scalar certificate inequality is independently verified across four layers, including the first standalone pure-\code{Init} Lean~4.36.0 formalization of the Erd\H{o}s--Gy\'arf\'as \#617 certificate and algebraic core (zero Mathlib, zero \code{sorryAx}, zero \code{Classical.choice}, zero \code{native_decide}).
+Every universal polynomial identity, convexity compression lemma, exact rational logarithm and square-root enclosure, and scalar certificate inequality is independently verified across four layers, including a standalone pure-\code{Init} Lean~4.36.0 development of the algebraic core and of the complete exact rational certificate (zero Mathlib, zero \code{sorryAx}, zero \code{Classical.choice}, zero \code{native_decide}). The graph-theoretic and probabilistic reductions are written proofs and are \emph{not} formalized; in particular, our Lean coverage is narrower than the end-to-end Lean proof of the earlier cutoff $2^{112}$ by Iqbal.
 \end{abstract}
 
 \section{Introduction and Main Result}
@@ -69,7 +69,9 @@ The condition fails for $r=2$ on the $5$-cycle $C_5$ inside $K_5$, while $K_{r^2
 
 For large $r$, recent progress rapidly drove down the effective cutoff $R_0$ such that $P(r)$ holds for all $r \ge R_0$. Sneiderman and GPT-6.2 Astra~\cite{SA617c} introduced a weighted-width selection, sampling-and-repair conflict graph, and signed Tur\'an count to obtain $R_0 = 2^{143}$. Iqbal~\cite{Iqb2026g} incorporated a two-clique degree filter to reach $R_0 = 2^{112}$. Milo~\cite{Mil2026b} retained the repaired-partition variance and crossing edges directly in the signed count and paired a fixed exterior degree cap with a third-moment simultaneous extension and two-type clique pricing, slashing the cutoff from $2^{112}$ to $2^{60}$ (reducing the scale dependence from $r \gtrsim s^4$ to $r \ge R s^2$).
 
-Our main theorem lowers the power-of-two cutoff by six binary orders of magnitude (a $64\times$ reduction; $64.08\times$ on the exact scale $R S^2$) and provides the first standalone pure-\code{Init} Lean~4.36.0 verification of the algebraic identities and complete exact rational certificate.
+Our main theorem lowers the power-of-two cutoff by six binary orders of magnitude (a $64\times$ reduction; $64.08\times$ on the exact scale $R S^2$). We accompany it with a standalone pure-\code{Init} Lean~4.36.0 development that kernel-checks the algebraic identities and the complete exact rational certificate without \code{Classical.choice}.
+
+\emph{Formal status of the cutoff sequence.} The levels of verification differ along the sequence, and we record them explicitly (Table~\ref{tab:history}). The $2^{143}$ cutoff~\cite{SA617c} comes with a Lean statement and a proof export that the authors report was accepted by Lean, Lean4Lean and Nanoda. The $2^{112}$ cutoff~\cite{Iqb2026g} is proved \emph{end to end} in a standalone zero-import Lean~4.36.0 file (axioms \code{propext}, \code{Classical.choice}, \code{Quot.sound}). It therefore remains the strongest formally verified cutoff known to us. The $2^{60}$ cutoff~\cite{Mil2026b} and the present $2^{54}$ cutoff rest on written graph-theoretic and probabilistic arguments, with only their numerical certificates (and, here, the algebraic core) machine-checked. On the leaderboard~\cite{OptProb} all entries are marked as self-hosted and not yet independently replayed or reviewed. The finite range $3 \le r < 2^{54}$ remains open apart from the fixed cases $r \le 12$ recorded in~\cite{OptProb} ($r = 3, 4$ by~\cite{EG1999}; several larger cases are computer-assisted and not all have been independently reviewed).
 
 \begin{theorem}[Main Theorem]\label{thm:main}
 For every integer $r \ge 2^{54}$, in every $r$-coloring of the edges of $K_{r^2+1}$, some $r+1$ vertices miss at least one color.
@@ -77,17 +79,17 @@ For every integer $r \ge 2^{54}$, in every $r$-coloring of the edges of $K_{r^2+
 
 \begin{table}[ht]
 \centering
-\caption{Progression of verified upper bounds on the Erd\H{o}s--Gy\'arf\'as \#617 cutoff $R_0$ (Constant~\code{101a}).}
+\caption{Progression of claimed upper bounds on the Erd\H{o}s--Gy\'arf\'as \#617 cutoff $R_0$ (Constant~\code{101a}) and their verification status (as described in~\cite{OptProb} and the cited repositories, accessed 12 December 2026).}
 \label{tab:history}
 \footnotesize
 \begin{tabular}{@{}p{4.6cm}llp{5.5cm}@{}}
 \toprule
 Reference & Cutoff $R_0$ & Gain & Verification \\
 \midrule
-Sneiderman \& GPT-6.2 Astra~\cite{SA617c} (Nov 2026) & $2^{143}$ & --- & Paper + numeric check \\
-Iqbal~\cite{Iqb2026g} (10 Dec 2026) & $2^{112}$ & $2^{31}\times$ & Python verification \\
-Milo~\cite{Mil2026b} (11 Dec 2026) & $2^{60}$ & $2^{52}\times$ & Exact \code{Fraction} Python (no Lean) \\
-\textbf{This work (12 Dec 2026)} & $\mathbf{2^{54}}$ & $\mathbf{64\times}$ & \textbf{AST-(0,0,0) Python + 50-digit HP + Pure-\code{Init} Lean~4.36} \\
+Sneiderman \& GPT-6.2 Astra~\cite{SA617c} (Nov 2026) & $2^{143}$ & --- & Manuscript + Lean statement and proof export (Lean, Lean4Lean, Nanoda replay reported) \\
+Iqbal~\cite{Iqb2026g} (10 Dec 2026) & $2^{112}$ & $2^{31}\times$ & \emph{End-to-end} zero-import Lean~4.36.0 proof + exact-rational Python verifier \\
+Milo~\cite{Mil2026b} (11 Dec 2026) & $2^{60}$ & $2^{52}\times$ & Written proof + exact \code{Fraction} Python certificate (no formalization) \\
+\textbf{This work (12 Dec 2026)} & $\mathbf{2^{54}}$ & $\mathbf{64\times}$ & Written proof + AST-(0,0,0) Python + 50-digit audit + pure-\code{Init} Lean~4.36 (algebraic core and certificate only) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -231,16 +233,37 @@ Assume for contradiction that $F(z) \ge 1$ for all $z \in [1/S, 1/K]$. Put $u :=
 \int_{1/S}^{1/K} F(z)\,\frac{dz}{z} \;\ge\; \ln\!\left(\frac{Su}{K}\right) + \int_{u/K}^{1/K} \left(K + \frac{Q}{K z^2}\right) dz
 \;=\; \ln(S/K) + \ln u + (1 - u) + Q\left(\frac{1}{u} - 1\right).
 \]
-On the other hand, since every remaining row has $a_i \le u/K < 1/K$, its upper tail above $1/K$ is exactly $\int_{1/K}^\infty (Q_i/z^2)\,dz = K Q_i$, summing to $Q$. Hence $\int_{1/S}^{1/K} F(z)\,dz/z \le \sum_{\text{rem}}(a_i + Q_i/a_i) - Q$. Canceling $-Q$ on both sides and adding the set-aside cost $\ge \gamma_{\mathrm{sa}} u$ yields
+For the upper bound we make every step explicit. Writing $F(z) = Kz + \sum_{\text{rem}} \mathrm{row}_i(z)$ and splitting each row's full integral over $(0, \infty)$ into its lower tail on $(0, 1/S)$, its middle part on $[1/S, 1/K]$ and its upper tail on $(1/K, \infty)$, we get the exact identity
+\begin{equation}\label{eq:case2-split}
+\int_{1/S}^{1/K} F(z)\,\frac{dz}{z}
+\;=\; \underbrace{\Bigl(1 - \frac{K}{S}\Bigr)}_{\text{from } Kz}
+\;+\; \sum_{\text{rem}}\Bigl(a_i + \frac{Q_i}{a_i}\Bigr)
+\;-\; \underbrace{\sum_{\text{rem}} \int_0^{1/S} \mathrm{row}_i(z)\,\frac{dz}{z}}_{\text{lower tails}}
+\;-\; \underbrace{\sum_{\text{rem}} \int_{1/K}^{\infty} \mathrm{row}_i(z)\,\frac{dz}{z}}_{\text{upper tails}}.
+\end{equation}
+The two subtracted sums are bounded as follows.
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item \emph{Upper tails.} Every remaining row has $a_i \le u/K < 1/K$, so on $(1/K, \infty)$ it contributes $Q_i/z$. Its upper tail is therefore exactly $\int_{1/K}^\infty (Q_i/z^2)\,dz = K Q_i$, and these sum to $Q$.
+\item \emph{Lower tails.} By the lower-tail estimate proved above, $\sum_{\text{rem}} \int_0^{1/S} \mathrm{row}_i\,dz/z \ge 1 - K/S$.
+\end{itemize}
+It is the lower-tail estimate that absorbs the contribution $1 - K/S$ of the $Kz$ term. Substituting both bounds into~\eqref{eq:case2-split} gives
 \[
-\ln(S/K) \;\le\; \frac{Y}{A} + \frac{AD}{4B} - \left[1 - (1 - \gamma_{\mathrm{sa}})u + \frac{Q}{u} + \ln u\right].
+\int_{1/S}^{1/K} F(z)\,\frac{dz}{z} \;\le\; \Bigl(1 - \frac{K}{S}\Bigr) + \sum_{\text{rem}}\Bigl(a_i + \frac{Q_i}{a_i}\Bigr) - \Bigl(1 - \frac{K}{S}\Bigr) - Q \;=\; \sum_{\text{rem}}\Bigl(a_i + \frac{Q_i}{a_i}\Bigr) - Q.
+\]
+Next, at least $\gamma_{\mathrm{sa}} K$ set-aside rows are disjoint from the remaining rows, and each of them has $a_i \ge \max_{\text{rem}} a_j = u/K$. Hence $\sum_{\text{set-aside}}(a_i + Q_i/a_i) \ge \gamma_{\mathrm{sa}} K \cdot u/K = \gamma_{\mathrm{sa}} u$. Summing the per-row bound $a_i + Q_i/a_i \le \ell_i/A + A x_i/(4B)$ over all long cliques gives $\sum_{\text{rem}} + \sum_{\text{set-aside}} \le Y/A + AD/(4B)$, so $\sum_{\text{rem}}(a_i + Q_i/a_i) \le Y/A + AD/(4B) - \gamma_{\mathrm{sa}} u$. Combining with the lower bound above,
+\[
+\ln\frac{S}{K} + \ln u + (1 - u) + \frac{Q}{u} - Q \;\le\; \Bigl(\frac{Y}{A} + \frac{AD}{4B}\Bigr) - \gamma_{\mathrm{sa}} u - Q.
+\]
+The term $-Q$ appears on both sides and cancels. Moving the $u$- and $Q$-terms to the right-hand side gives
+\[
+\ln(S/K) \;\le\; \Bigl(\frac{Y}{A} + \frac{AD}{4B}\Bigr) - \Bigl[\,1 - (1 - \gamma_{\mathrm{sa}})u + \frac{Q}{u} + \ln u\,\Bigr].
 \]
 If $u \in [1/2, 1)$, testing $F(u/K) \ge 1$ gives $u + Q/u \ge 1$, so the bracket is at least $g_1(u) := 2 - (2 - \gamma_{\mathrm{sa}})u + \ln u$. Since $g_1''(u) = -1/u^2 < 0$, $g_1$ is concave on $[1/2, 1]$, attaining its minimum at an endpoint: $g_1(u) \ge \min(g_1(1/2), g_1(1)) = \min(1 + \gamma_{\mathrm{sa}}/2 + \ln(1/2),\, \gamma_{\mathrm{sa}})$. If $u \in [K/S, 1/2)$, then $1/(2K) \in (u/K, 1/K]$ and testing $F(1/(2K)) \ge 1$ gives $1/2 + 2Q \ge 1$, i.e.\ $Q \ge 1/4$. Thus the bracket is at least $g_2(u) := 1 - (1 - \gamma_{\mathrm{sa}})u + \frac{1}{4u} + \ln u$. Note that $g_2'(u) = \bigl(-(1-\gamma_{\mathrm{sa}})u^2 + u - \frac{1}{4}\bigr)/u^2$ has a unique root $u^*$ in $(0, 1/2]$, negative on $(0, u^*)$ and positive on $(u^*, 1/2]$. Our exact rational witnesses $u_{\mathrm{lo}} = 133/500$ and $u_{\mathrm{hi}} = 2661/10000$ satisfy $g_2'(u_{\mathrm{lo}}) \le 0 \le g_2'(u_{\mathrm{hi}})$, so $u_{\mathrm{lo}} \le u^* \le u_{\mathrm{hi}}$. By monotonicity on $(0, u_{\mathrm{lo}}]$ and $[u_{\mathrm{hi}}, 1/2]$ and termwise monotonicity on $[u_{\mathrm{lo}}, u_{\mathrm{hi}}]$, for all $u \in (0, 1/2]$,
 \[
 g_2(u) \;\ge\; 1 - (1 - \gamma_{\mathrm{sa}}) u_{\mathrm{hi}} + \frac{1}{4 u_{\mathrm{hi}}} + \ln(u_{\mathrm{lo}}).
 \]
 
-\emph{Case 3: $u < K/S$.} Then $F(z) = Kz + Q/(Kz)$ on all of $[1/S, 1/K]$, testing at $1/(2K)$ gives $Q \ge 1/4$, and integrating over $[1/S, 1/K]$ gives $1 - K/S + Q(S/K - 1) \le \sum_{\text{rem}}(a_i + Q_i/a_i) - Q$, forcing $1 - K/S + S/(4K) \le Y/A + AD/(4B)$.
+\emph{Case 3: $u < K/S$.} Then $F(z) = Kz + Q/(Kz)$ on all of $[1/S, 1/K]$, testing at $1/(2K)$ gives $Q \ge 1/4$, and integrating over $[1/S, 1/K]$ and bounding the right-hand side exactly as in~\eqref{eq:case2-split} (upper tails sum to $Q$; lower tails absorb $1 - K/S$) gives $1 - K/S + Q(S/K - 1) \le \sum_{\text{rem}}(a_i + Q_i/a_i) - Q$, forcing $1 - K/S + S/(4K) \le Y/A + AD/(4B)$.
 
 In Cases~1--2, the certified exact rational logarithm bounds (Section~\ref{sec:verify}) give $\mathrm{saving}_{\mathrm{lb}} > 0.55503$ and
 \[
@@ -620,8 +643,14 @@ Secs.~\ref{sec:sec6}--\ref{sec:sec7} & $p_a=p_o=\tfrac{1}{6},\; \theta_o=\tfrac{
 The Lean~4.36.0 development formally verifies the complete algebraic core ($15$ universal identities and inequalities), $4$ inductive combinatorial theorems (including Lemma~\ref{lem:transversal}'s positivity recurrence and Section~\ref{sec:sec7}'s double-counting contradiction), and the entire exact rational cutoff certificate ($R S^2 \le 2^{54}$ and every scalar/subinterval inequality of Sections~\ref{sec:sec2}--\ref{sec:sec7}). The finite-graph reductions, the external weighted independent transversal theorem of Graf--Harris--Haxell~\cite[Theorem~7]{GHH2019}, and the probabilistic expectation, Markov, and Chebyshev steps are proved self-containedly in Sections~\ref{sec:sec1}--\ref{sec:sec7} and have not been formalized in Lean~4. All mathematical dependencies external to this manuscript are standard published or arXiv results (\cite{EG1999,Furedi2015,GHH2019}).
 \end{remark}
 
-\begin{remark}[Structural envelope of the $r \ge R s^2$ framework]
-Continuous optimization over all $17$ real parameters in our sharpened architecture yields $\log_2(R S^2) \approx 53.84$ (versus $53.998$ for our clean rational certificate), indicating that $2^{54}$ lies near the intrinsic floor of the repaired-graph signed-count method: the quadratic scale $r \ge R s^2$ arises directly from the Tur\'an residual $r H(H-1)$ in~\eqref{eq:signed}, while the arc-conflict coefficient $1/(4\rho L)$ in Lemma~\ref{lem:repaired} is sharp in general: if $N_H$ vertices have load $L$ (excess $L - \rho$) and $N_L$ vertices have load $\rho + \delta$ ($\delta > 0$), then no heavy vertex can coexist in an independent set with more than $\lfloor \rho/\delta \rfloor$ light vertices, and for $\delta \to 0^+$ with $L - \rho + \delta > L$ every heavy--light pair must conflict, requiring $N_H N_L = S_H N_L / L$ edges whose maximum under $\rho N_L + S_H = S$ equals $S^2/(4\rho L)$. Breaking significantly below $2^{50}$ will therefore require a new structural mechanism beyond independent random circle arcs and quadratic signed counts.
+\begin{remark}[Heuristic limits of the $r \ge R s^2$ framework; not used in the proof]
+The following comments are heuristic. They are offered as a conjectural envelope, not as a sharpness or optimality statement, and nothing in the proof of Theorem~\ref{thm:main} depends on them.
+\begin{enumerate}[label=(\alph*),leftmargin=2em,itemsep=1pt]
+\item \emph{Quadratic scale.} In the signed count~\eqref{eq:signed}, the Tur\'an residual satisfies $\E[rH(H-1)] + \Var(v) < r(1+C)^2 s^2$ (Lemma~\ref{lem:signed-exp}). After normalization by $r^2$ it contributes $(1+C)^2 s^2/r$, which is $O(1/R)$ precisely when $r \ge R s^2$. This is what forces a hypothesis of that form. Since $s \ge K$ is produced by the width selection of Theorem~\ref{thm:width} with $s < S$, the cutoff of this architecture is governed by $R S^2$.
+\item \emph{Arc-conflict step.} In Lemma~\ref{lem:repaired}, the last inequality $n_i(E_i + F_i - \rho n_i)/L \le (E_i + F_i)^2/(4\rho L)$ is the exact maximum over $n_i$ of the concave quadratic on the left. It is attained at $n_i = (E_i + F_i)/(2\rho)$, so this completion step loses nothing by itself. We do \emph{not} claim that the preceding union bound over pairwise arc intersections is tight for actual colorings.
+\item \emph{Thin margins.} Several certificate inequalities hold with very small slack, for instance the arrival-cap condition~\eqref{eq:M-cap} for high arrivals at a ratio of about $1.00002$ and $\pi_i < 1$ at about $0.998$ (Section~\ref{sec:sec5}, Choice~1). This suggests that re-tuning the present parameter template alone can yield only modest further gains.
+\end{enumerate}
+We therefore expect, but do not prove, that cutoffs substantially below $2^{54}$ will require a structural idea beyond independent random circle arcs and quadratic signed counts.
 \end{remark}
 
 \begin{thebibliography}{9}
@@ -647,14 +676,13 @@ R.~Sneiderman and GPT-6.2 Astra,
 \url{https://github.com/Robby955/erdos-617-fixed-cases/releases/tag/cutoff-2026-11-27} (27 November 2026).
 
 \bibitem{Iqb2026g}
-A.~Iqbal,
-\emph{Two-clique filtering and cutoff $2^{112}$ for Erd\H{o}s Problem \#617},
-\url{https://github.com/abdulrahimiqbal/rsi-library} (10 December 2026).
+R.~Iqbal (\texttt{@abdulrahimiqbal}),
+\emph{Cutoff $R \le 2^{112}$ for the Erd\H{o}s--Gy\'arf\'as balanced-coloring conjecture (Erd\H{o}s Problem \#617)}: standalone zero-import Lean~4.36.0 proof, proof note and exact-rational verifier, 10 December 2026. Pinned bundle \url{https://github.com/abdulrahimiqbal/rsi-library/tree/4596e7895b657ef967ebcfa3a6d30c9ba6c48dbd/examples/erdos617_cutoff112} (as recorded in~\cite{OptProb}; the repository was not publicly reachable on 12 December 2026).
 
 \bibitem{Mil2026b}
 Milo (\texttt{@milo417}),
 \emph{Recovering cliques from a repaired graph in the balanced-coloring problem (cutoff $2^{60}$)},
-\url{https://github.com/milo417/optimizationproblems-certificates/tree/main/c101a} (11 December 2026).
+\url{https://github.com/milo417/optimizationproblems-certificates/tree/ab671374ef4ca9cd3ba1b656812127d706e62794/c101a} (11 December 2026; bundle at commit \texttt{ab67137}).
 
 \bibitem{OptProb}
 T.~Tao et al.,

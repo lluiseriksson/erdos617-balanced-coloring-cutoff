@@ -1,6 +1,6 @@
 # Erdős–Gyárfás Balanced-Coloring Problem (#617): Cutoff $r \ge 2^{54}$
 
-Exact rational certificate, AST-pure zero-float Python verifier, 50-digit high-precision audit, and standalone pure-`Init` Lean 4.36.0 verification proving:
+Exact rational certificate, AST-pure zero-float Python verifier, 50-digit high-precision audit, and standalone pure-`Init` Lean 4.36.0 verification of the algebraic core and certificate, supporting the written proof of:
 
 > **Theorem.** For every integer $r \ge 2^{54}$, in every $r$-coloring of the edges of $K_{r^2+1}$, some $r+1$ vertices miss at least one color.
 
@@ -33,7 +33,13 @@ cd lean && lake build && lake env lean Erdos617/AuditAxioms.lean
 ```
 
 ## Scope of Lean 4 Verification
-The standalone pure-`Init` Lean 4.36.0 library (`lean/Erdos617/`) formally verifies all 15 universal integer/combinatorial identities and inequalities (`PolyIdentities.lean`), 4 inductive combinatorial theorems (`Combinatorics.lean`, including the independent transversal recurrence and arbitrary-list double-counting contradiction), and all 8 modular certificate theorems (`Certificate.lean`, certifying every scalar/subinterval inequality and $R S^2 \le 2^{54}$ inside the Lean kernel via `decide`, with `#print axioms` $\subseteq \{\text{propext}, \text{Quot.sound}\}$). The graph-theoretic reductions, Graf–Harris–Haxell Theorem 7, and probabilistic expectation/Markov/Chebyshev steps are proved self-containedly in `paper/main.pdf`.
+The standalone pure-`Init` Lean 4.36.0 library (`lean/Erdos617/`) formally verifies all 15 universal integer/combinatorial identities and inequalities (`PolyIdentities.lean`), 4 inductive combinatorial theorems (`Combinatorics.lean`, including the independent transversal recurrence and arbitrary-list double-counting contradiction), and all 8 modular certificate theorems (`Certificate.lean`, certifying every scalar/subinterval inequality and $R S^2 \le 2^{54}$ inside the Lean kernel via `decide`, with `#print axioms` $\subseteq \{\text{propext}, \text{Quot.sound}\}$). The graph-theoretic reductions, Graf–Harris–Haxell Theorem 7, and probabilistic expectation/Markov/Chebyshev steps are written proofs in `paper/main.pdf` and are **not** formalized.
+
+## Formal status relative to prior cutoffs
+The leaderboard entries are all self-hosted and not yet independently replayed or reviewed. Among them, Iqbal's $2^{112}$ cutoff is proved **end to end** in standalone zero-import Lean 4.36.0, and it remains the strongest *formally verified* cutoff we know of. Milo's $2^{60}$ cutoff and this $2^{54}$ cutoff rest on written graph and probability arguments; only their numerical certificates (and, here, the algebraic core) are machine-checked. The range $3 \le r < 2^{54}$ remains open apart from the fixed cases $r \le 12$ listed on the leaderboard.
+
+## Changelog
+- **v1.0.3** (12 Dec 2026): Case 2 of Theorem 3.1 now writes out explicitly the lower-tail absorption of the $Kz$ term. The heuristic Remark 9.2 is rewritten as a labeled conjectural envelope; the unsupported $\approx 53.84$ figure and the garbled extremal construction are removed. The title drops "Sharp". The "first pure-Init Lean" claim is withdrawn, and the formal status of prior cutoffs (including Iqbal's end-to-end Lean proof) is corrected. The Iqbal and Milo references are pinned.
 
 ## Attribution
-Builds on Erdős & Gyárfás (1999), Füredi (2015), Graf–Harris–Haxell (2019), Sneiderman & GPT-6.2 Astra (`cutoff-2026-11-27`, $2^{143}$), Iqbal (`erdos617_cutoff112`, $2^{112}$), and Milo (`milo417/optimizationproblems-certificates/c101a`, $2^{60}$).
+Builds on Erdős & Gyárfás (1999), Füredi (2015), Graf–Harris–Haxell (2019), Sneiderman & GPT-6.2 Astra (`cutoff-2026-11-27`, $2^{143}$), Iqbal (`erdos617_cutoff112`, $2^{112}$, end-to-end Lean), and Milo (`milo417/optimizationproblems-certificates/c101a`, $2^{60}$).

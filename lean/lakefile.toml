@@ -1,0 +1,6 @@
+name = "Erdos617"
+defaultTargets = ["Erdos617"]
+
+[[lean_lib]]
+name = "Erdos617"
+moreLeanArgs = ["-DwarningAsError=true"]

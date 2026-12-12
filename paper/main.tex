@@ -1,0 +1,644 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\emergencystretch=2.5em
+\newcommand{\code}[1]{\texttt{\small\nolinkurl{#1}}}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!45!black,
+  urlcolor=blue!70!black,
+  pdftitle={Sharp Cutoff 2-to-the-54 for the Erdos-Gyarfas Balanced-Coloring Problem (617)},
+  pdfauthor={Lluis Eriksson}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+
+\title{\textbf{Sharp Cutoff $2^{54}$ for the Erd\H{o}s--Gy\'arf\'as Balanced-Coloring Problem (\#617) via Randomized Redraw Sampling, Breakpoint-Free Width Integration, and Exact Pure-\code{Init} Lean~4 Verification}}
+\author{Llu\'is Eriksson}
+\date{December 12, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $P(r)$ be the statement that in every $r$-coloring of the edges of the complete graph $K_{r^2+1}$, some $r+1$ vertices span edges of at most $r-1$ colors (equivalently, some $r+1$ vertices miss at least one color). Erd\H{o}s and Gy\'arf\'as (1999; Erd\H{o}s Problem \#617, tracked as Constant~\code{101a} on the \code{optimizationproblems} leaderboard) conjectured that $P(r)$ holds for all $r \ge 3$. Building on the weighted-width, sampling-and-repair, signed-count, and two-type clique framework of Sneiderman and GPT-6.2 Astra ($r \ge 2^{143}$), Iqbal ($r \ge 2^{112}$), and Milo ($r \ge 2^{60}$), we prove that $P(r)$ holds for every integer
+\[
+r \;\ge\; 2^{54},
+\]
+a reduction by a factor exceeding $64$ below the previous $2^{60}$ record (with exact certified scale $R S^2 = 30{,}500 \cdot 768{,}000^2 = 17{,}989{,}632{,}000{,}000{,}000 < 2^{54}$).
+
+The improvement comes from seven exact structural sharpenings: (1)~integrating the width potential $F(z)$ explicitly on the breakpoint-free interval $[u_0/K, 1/K]$, raising the width-integral saving from $1/4$ to $> 0.555$; (2)~replacing fixed two-draw representative sampling with a randomized $1$-or-$2$-draw rule of optimal redraw probability $\alpha = t/(\sigma(1-t))$, reducing the marginal selection factor $J$ from $2.01$ to $\approx 1.30$ and the representative-conflict constant $b$ from $2.76$ to $\approx 1.83$; (3)~summing the $O(1/r)$ residual in the normalized row-charge bound globally rather than absorbing $1/r \le x_i$; (4)~decoupling the oversampling (Choice~1) and stability (Choice~2) parameter sets, sharpening the signed-count variance via exact Tur\'an-residual cancellation $\E[rH(H-1)] + \Var(v) < r(1+C)^2 s^2$, and splitting $(\E[D_I]-z)^2/2$ into exact sign cases; (5)~decoupling $|W \setminus G_0|/r$ from $Z = V + X$ by Chebyshev--Markov concentration and certifying $(V,X)$ simultaneously across $16$ exact rational subintervals; (6)~sharpening the third-moment load denominator from $v(v-t)(v-2t)$ to the exact elementary symmetric minimum $6t^2(v-2t)$; and (7)~selecting an adaptive auxiliary threshold $\theta_a(\omega) = \frac{1}{3} + \frac{1}{2}e_a(\omega) + q_a$ paired with exact three-case pricing.
+
+Every universal polynomial identity, convexity compression lemma, exact rational logarithm and square-root enclosure, and scalar certificate inequality is independently verified across four layers, including the first standalone pure-\code{Init} Lean~4.36.0 formalization of the Erd\H{o}s--Gy\'arf\'as \#617 certificate and algebraic core (zero Mathlib, zero \code{sorryAx}, zero \code{Classical.choice}, zero \code{native_decide}).
+\end{abstract}
+
+\section{Introduction and Main Result}
+
+In 1999, Erd\H{o}s and Gy\'arf\'as~\cite{EG1999} posed the following balanced-coloring conjecture (now cataloged as Erd\H{o}s Problem \#617 and tracked as Constant~\code{101a} in the community optimization ledger~\cite{OptProb}):
+\begin{quote}
+\emph{For every integer $r \ge 3$, in any $r$-coloring of the edges of $K_{r^2+1}$, there exist $r+1$ vertices that do not span edges of all $r$ colors.}
+\end{quote}
+The condition fails for $r=2$ on the $5$-cycle $C_5$ inside $K_5$, while $K_{r^2}$ admits counterexamples whenever an affine plane $\mathrm{AG}(2,r)$ exists (each parallel class of lines forms $r$ disjoint $r$-cliques, so every $(r+1)$-set hits at least one edge of every color). Thus $r^2+1$ is sharp whenever $r$ is a prime power.
+
+For large $r$, recent progress rapidly drove down the effective cutoff $R_0$ such that $P(r)$ holds for all $r \ge R_0$. Sneiderman and GPT-6.2 Astra~\cite{SA617c} introduced a weighted-width selection, sampling-and-repair conflict graph, and signed Tur\'an count to obtain $R_0 = 2^{143}$. Iqbal~\cite{Iqb2026g} incorporated a two-clique degree filter to reach $R_0 = 2^{112}$. Milo~\cite{Mil2026b} retained the repaired-partition variance and crossing edges directly in the signed count and paired a fixed exterior degree cap with a third-moment simultaneous extension and two-type clique pricing, slashing the cutoff from $2^{112}$ to $2^{60}$ (reducing the scale dependence from $r \gtrsim s^4$ to $r \ge R s^2$).
+
+Our main theorem sharpens the cutoff by more than six full binary orders of magnitude (over $64\times$) and provides the first standalone pure-\code{Init} Lean~4.36.0 verification of the algebraic identities and complete exact rational certificate.
+
+\begin{theorem}[Main Theorem]\label{thm:main}
+For every integer $r \ge 2^{54}$, in every $r$-coloring of the edges of $K_{r^2+1}$, some $r+1$ vertices miss at least one color.
+\end{theorem}
+
+\begin{table}[ht]
+\centering
+\caption{Progression of verified upper bounds on the Erd\H{o}s--Gy\'arf\'as \#617 cutoff $R_0$ (Constant~\code{101a}).}
+\label{tab:history}
+\footnotesize
+\begin{tabular}{@{}p{4.6cm}llp{5.5cm}@{}}
+\toprule
+Reference & Cutoff $R_0$ & Gain & Verification \\
+\midrule
+Sneiderman \& GPT-6.2 Astra~\cite{SA617c} (Nov 2026) & $2^{143}$ & --- & Paper + numeric check \\
+Iqbal~\cite{Iqb2026g} (10 Dec 2026) & $2^{112}$ & $2^{31}\times$ & Python verification \\
+Milo~\cite{Mil2026b} (11 Dec 2026) & $2^{60}$ & $2^{52}\times$ & Exact \code{Fraction} Python (no Lean) \\
+\textbf{This work (12 Dec 2026)} & $\mathbf{2^{54}}$ & $\mathbf{>64\times}$ & \textbf{AST-(0,0,0) Python + 50-digit HP + Pure-\code{Init} Lean~4.36} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Overview of the Seven Structural Sharpenings}
+
+In the repaired-graph framework~\cite{Mil2026b}, the cutoff scales as $r \ge R S^2$ with $S = K e^{\mathrm{width}}$, decomposing $\log_2 r = \log_2 R + 2\log_2 K + 2\,\mathrm{width}/\ln 2$. At $2^{60}$, Milo's parameters spent $18$ bits on $R = 2^{18}$, $22$ bits on $K^2 = 2^{22}$, and $20$ bits on $(S/K)^2 = 2^{20}$. Our reduction to $R S^2 = 30{,}500 \cdot 768{,}000^2 < 2^{53.9981} < 2^{54}$ achieves $\log_2 R \approx 14.90$, $2\log_2 K \approx 21.29$, and $2\log_2(S/K) \approx 17.81$ via seven exact mathematical improvements:
+\begin{enumerate}[leftmargin=2em,itemsep=2pt]
+\item \textbf{Breakpoint-free width-integral saving (Section~\ref{sec:sec2}):} On $[u_0/K, 1/K]$, where no remaining row has breakpoint $a_i > z$, the potential reduces explicitly to $F(z) = Kz + Q/(Kz)$. Integrating $F(z)\,dz/z$ explicitly on $[u_0/K, 1/K]$ raises the saving from $1/4$ to $> 0.555$, cutting nearly a full bit from $2\,\mathrm{width}/\ln 2$.
+\item \textbf{Randomized $1$-or-$2$-draw representative sampling (Section~\ref{sec:sec3}):} For a sender with unique strong row $j$ ($\deg(y,C_j) > \sigma r$, $\sigma \ge 1/2$), drawing once uniformly from $C_j$ and redrawing only with optimal probability $\alpha = t/(\sigma(1-t)) \approx 0.30$ preserves the exact credit inequality $\mathrm{rej} + t\cdot\mathrm{acc} \le q_y$ while cutting the marginal selection factor $J$ from $2.01$ to $\approx 1.30$ and the representative-conflict constant $b$ from $2.76$ to $\approx 1.83$.
+\item \textbf{Global $O(1/r)$ summation in normalized row charge (Section~\ref{sec:sec3}):} Keeping the $(m_i/2 - x_i)/r$ term in~\eqref{eq:rowcharge} separate and summing it globally across all ordinary rows ($\le M_{\mathrm{high}} D / (2(1-x_{\max}) r) < 10^{-14}$) instead of absorbing $1/r \le x_i$ reduces the quadratic arrival charge coefficient by $\approx 12\%$ (from $\sim 24.1$ to $\approx 21.45$ at $t=0.135$).
+\item \textbf{Decoupled Choice~1/Choice~2 parameters, Tur\'an-residual cancellation, and exact two-case $(\E[D_I]-z)^2/2$ (Section~\ref{sec:sec5}):} Because the exterior set $G_0$ and deficit $\Delta$ depend only on the shared threshold $t$, Choice~1 (oversampling) and Choice~2 (stability) may use distinct $(f_\ell, L_\ell, a_\ell, \sigma_\ell)$. Furthermore, expanding $\E[H(H-1)] + \Var(v)/r$ cancels $-\sum \pi_i^2$ and $-h + s$ directly, yielding $\eta = (1+C)^2/(2R)$ with no $+(C+1)/K$ overhead and tightening~\eqref{eq:eq8} from $-1/R$ to $-1/(2R)$.
+\item \textbf{Chebyshev--Markov decoupling and simultaneous $(V,X)$ coupling (Section~\ref{sec:sec6}):} Because $|W \setminus G_0|$ is a sum of independent Bernoullis with mean $< cr$, Chebyshev's inequality concentrates $|W \setminus G_0|/r \le c + \varepsilon_\delta$ with probability $1 - O(1/r)$, decoupling it from Markov's bound $V + X = Z \le \beta_Z \E[Z] =: Z_0$. Certifying the extension failure probability jointly over $u = \sqrt{V} \in [0, u_{\max}]$ with $X \le Z_0 - u^2$ across $16$ exact rational subintervals eliminates double-counting $Z_0$ in both $e_a$ and $p_{\mathrm{aux}}$.
+\item \textbf{Exact $e_3$ elementary symmetric load bound (Section~\ref{sec:sec6}):} For independent $U_j \in [0,t]$ with $\sum U_j \ge \mathrm{load} \in (2t, 3t]$, the third elementary symmetric polynomial satisfies $e_3(U) \ge t^2(\mathrm{load} - 2t)$, sharpening the denominator from $v(v-t)(v-2t)$ to $6t^2(\mathrm{load}-2t)$ (nearly a $2\times$ gain).
+\item \textbf{Adaptive auxiliary threshold and three-case pricing (Section~\ref{sec:sec7}):} Setting $k_a = 1/2$ and choosing $\theta_a(\omega) = \frac{1}{3} + \frac{1}{2}e_a(\omega) + q_a$ after fixing the outcome $\omega$ (with $p_a = p_o = 1/6$) makes $\mathrm{aux}(\omega) = \frac{1}{3} - 2e_a(\omega) - 2q_a$ tight while verifying separate \emph{ord--ord}, \emph{ord--aux}, and \emph{aux--aux} compatibility inequalities.
+\end{enumerate}
+
+\section{Counting Principles}\label{sec:sec1}
+
+Assume for contradiction that $K_{r^2+1}$ admits an $r$-coloring with $r \ge 2^{54}$ in which every $(r+1)$-subset spans all $r$ colors. Equivalently, every color graph has independence number at most $r$, and no monochromatic clique has order $r+1$ (otherwise those $r+1$ vertices would miss the other $r-1$ colors). Fix a sparsest color class as the \emph{target} graph; unqualified adjacency, degrees, cliques, and independent sets refer to this target color. Since $\binom{r^2+1}{2} = r(r^3+r)/2$, the target graph has $e$ edges with $2e \le r^3 + r$.
+
+\begin{lemma}[Greedy partition identity; F\"uredi~\cite{Furedi2015}]\label{lem:greedy}
+Let $G$ be any $n$-vertex graph with independence number $\alpha(G) \le p$. Repeatedly select a minimum-degree vertex in the residual graph, remove its closed neighborhood as a part, and pad with empty parts to obtain $p$ parts of sizes $m_1, \dots, m_p$. Let $X$ be the number of edges crossing between distinct parts and $\mu$ the number of missing pairs within parts. Then $2\mu \le X$, and for every integer $d$,
+\begin{equation}\label{eq:greedy}
+2e(G) \;\ge\; \sum_{i=1}^p m_i(m_i - 1) + X
+\;=\; p d(d-1) + (2d-1)(n - pd) + \sum_{i=1}^p (m_i - d)^2 + X.
+\end{equation}
+\end{lemma}
+\begin{proof}
+The pivot vertices form an independent set, so at most $p$ nonempty parts arise. When a part of size $m_i$ is extracted, every vertex in it has residual degree at least $m_i - 1$, so its degree to later parts is at least its number of internal non-neighbors; summing over all vertices in the part yields at least $2\mu_i$ crossing edges to later parts, hence $X \ge 2\mu$ and $2e(G) = \sum_i (m_i(m_i-1) - 2\mu_i) + 2X \ge \sum_i m_i(m_i-1) + X$. The polynomial identity in~\eqref{eq:greedy} holds identically for all integers $m_i, d, X$ (verified in Lean~4 as \code{Erdos617.greedy_partition_identity}).
+\end{proof}
+
+Replacing $\sum_i (m_i - d)^2 \ge \sum_i (m_i - d) = n - pd$ or $\sum_i (m_i - d)^2 \ge -\sum_i (m_i - d) = pd - n$ (valid since $(m_i - d)^2 \ge |m_i - d|$ for integers $m_i, d$) yields the two linear lower bounds
+\begin{equation}\label{eq:greedy-lin}
+2e(G) \;\ge\; p d(d-1) + 2d(n - pd) \quad (n \ge pd), \qquad
+2e(G) \;\ge\; p d(d-1) + 2(d-1)(n - pd) \quad (n \le pd).
+\end{equation}
+
+\begin{lemma}[Clique-arrival and two-clique bounds]\label{lem:arrivals}
+In our counterexample coloring:
+\begin{enumerate}[label=(\alph*),leftmargin=2em,itemsep=2pt]
+\item Every induced subgraph on $n$ vertices has at least $n-r$ edges in each color.
+\item For a target clique $C$ of size $r-d$ and any set $U$ of $n$ vertices exterior to $C$,
+\begin{equation}\label{eq:arrivals}
+\sum_{y \in U} \bigl(\deg(y, C) + d\bigr) \;\le\; (r-1)d + \frac{n(n+1)}{2}.
+\end{equation}
+\item For two disjoint target cliques $C_1, C_2$ of sizes $r-d$ and $r-e$, the number of target edges between them satisfies
+\begin{equation}\label{eq:twoclique}
+e(C_1, C_2) \;\le\; r - d - e + de.
+\end{equation}
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) Deleting one endpoint from each edge of a given color leaves an independent set of size at most $r$, so at least $n-r$ edges must be present. (b) On $C \cup U$ (order $r - d + n$), each of the $r-1$ non-target colors has at least $n - d$ edges (trivially true when $n < d$ as well), and $C$ contains $\binom{r-d}{2}$ target edges. Subtracting twice these counts from $(r-d+n)(r-d+n-1)$ gives
+\begin{align*}
+2\sum_{y \in U} \deg(y, C) &\;\le\; (r-d+n)(r-d+n-1) - (r-d)(r-d-1) - 2(r-1)(n-d) \\
+&\;=\; 2\bigl((r-1)d - nd\bigr) + n(n+1),
+\end{align*}
+using the universal identity \code{Erdos617.clique_arrival_identity}. Dividing by $2$ yields~\eqref{eq:arrivals}. (c) Subtracting $(r-d)(r-d-1)$, $(r-e)(r-e-1)$, and $2(r-1)(r-d-e)$ from $(2r-d-e)(2r-d-e-1)$ yields $2(r - d - e + de)$ via \code{Erdos617.two_clique_cut_identity}.
+\end{proof}
+
+\begin{lemma}[Independent transversal lemma~\cite{Mil2026b}]\label{lem:transversal}
+Suppose a finite family of disjoint vertex lists $L_1, \dots, L_q$ satisfies $|L_i| \ge m > 0$ for every $i$, and at most $H$ conflict edges are incident to each list $L_i$, with $4H < m^2$. Then for every nonempty subfamily $\mathcal{F}$ and every $L_i \in \mathcal{F}$, the number $T(\mathcal{F})$ of independent transversals satisfies $T(\mathcal{F}) \ge (m/2)\, T(\mathcal{F} \setminus \{L_i\})$; in particular, $T(\{L_1, \dots, L_q\}) > 0$.
+\end{lemma}
+\begin{proof}
+Induct on $|\mathcal{F}|$. For $|\mathcal{F}| = 1$, $T(\{L_i\}) = |L_i| \ge m > m/2$. For $|\mathcal{F}| \ge 2$, adding $L_i$ last gives at least $m\, T(\mathcal{F} \setminus \{L_i\})$ choices before conflicts. Each conflict edge $(u,v)$ with $u \in L_i$ and $v \in L_j$ ($j \neq i$) spoils at most $T(\mathcal{F} \setminus \{L_i, L_j\}) \le (2/m)\, T(\mathcal{F} \setminus \{L_i\})$ transversals by induction. Since at most $H$ edges meet $L_i$, we obtain $T(\mathcal{F}) \ge (m - 2H/m)\, T(\mathcal{F} \setminus \{L_i\}) \ge (m/2)\, T(\mathcal{F} \setminus \{L_i\})$.
+\end{proof}
+
+\section{Selecting Ordinary Cliques and Breakpoint-Free Width Integration}\label{sec:sec2}
+
+Fix the exact rational parameters
+\begin{gather*}
+\tau = \frac{493}{1000}, \quad \varepsilon = \frac{1 - 2\tau}{2} = \frac{7}{1000}, \quad
+A = \frac{27}{40}, \quad B = \frac{29}{100}, \\
+K = 1600, \quad S = 768{,}000, \quad R = 30{,}500.
+\end{gather*}
+Observe that $S/K = 480$ exactly, and
+\[
+R S^2 \;=\; 30{,}500 \cdot 768{,}000^2 \;=\; 17{,}989{,}632{,}000{,}000{,}000 \;<\; 18{,}014{,}398{,}509{,}481{,}984 \;=\; 2^{54},
+\]
+so every integer $r \ge 2^{54}$ satisfies $r \ge R S^2$ (certified as \code{Erdos617.cutoff_scale_bound}). Note also that $A^2 = 729/1600 \le 116/100 = 4B$.
+
+Apply Lemma~\ref{lem:greedy} with $p = d = r$ to the target graph on $n = r^2 + 1$ vertices, writing the raw part sizes as $r + b_i$ with $\sum_{i=1}^r b_i = 1$. Since $2e \le r^3 + r$,~\eqref{eq:greedy} gives
+\[
+X + \sum_{i=1}^r b_i^2 \;\le\; r^2 - r + 1.
+\]
+Because $b_i \in \Z$ and $\sum b_i = 1$, at least one $b_i$ is nonzero, so $\sum b_i^2 \ge 1$ and hence $X \le r(r-1)$. By Lemma~\ref{lem:arrivals}(a), inside any raw part of size $r + b_i$ with $b_i > 0$, each of the $r-1$ non-target colors contributes at least $b_i$ edges (which are missing target pairs). Thus $\mu \ge (r-1)\sum (b_i)_+$, and combined with $2\mu \le X \le r(r-1)$ this yields
+\[
+\sum_{i=1}^r (b_i)_+ \;\le\; \frac{\mu}{r-1} \;\le\; \frac{r}{2}.
+\]
+
+Iteratively prune any vertex whose current total target degree to other raw parts exceeds $\tau r$ until none remain. Each deletion removes at least $\tau r$ fresh crossing edges, so if $p_0 r$ vertices are deleted then $\tau p_0 r^2 \le X \le r(r-1)$, whence $p_0 < 1/\tau$.
+
+Next, select a maximal family of $q_1$ nonadjacent pairs of target vertices, each inside a distinct surviving part, such that all $2q_1$ endpoints are jointly target-independent. Delete all target neighbors of these $2q_1$ endpoints in the remaining $r - q_1$ unchosen parts; by the pruning degree cap, at most $2\tau q_1 r$ vertices are removed there. By maximality, every remaining unchosen list is a target clique. Set $b_0 := \lfloor (1 - \varepsilon) r \rfloor$. Since $1 - \varepsilon = 2\tau + \varepsilon$ and $\varepsilon r \ge \frac{7}{1000}\cdot 2^{54} > 1$, we have $b_0 > 2\tau r$. Let $F$ unchosen lists be \emph{short}, with sizes $m_i < b_0$. Temporarily truncate all long unchosen lists to size $b_0$, pad short lists with isolated dummy vertices to size $b_0$, and erase internal clique edges. The resulting partitioned graph has maximum degree at most $\tau r < b_0 / 2$. Applying Graf--Harris--Haxell~\cite[Theorem~7]{GHH2019} with weight $1$ on real vertices and $0$ on dummies yields an independent transversal containing at least
+\[
+(r - q_1) - \sum_{\text{short}} \left(1 - \frac{m_i}{b_0}\right)
+\]
+real vertices. Together with the $2q_1$ mutually independent endpoints, this forms a target-independent set of size at most $r$, forcing $\sum_{\text{short}}(1 - m_i/b_0) \ge q_1$, and hence $\sum_{\text{short}} m_i \le b_0(F - q_1) \le (1-\varepsilon)r(F - q_1)$.
+
+Restore the untruncated long cliques $\{C_i\}$. For each long clique $C_i$, set $x_i := 1 - |C_i|/r \ge 0$, $x'_i := x_i + (b_i)_+/r$, and let $y_i$ be the number of target edges from $C_i$ outside its raw part divided by $r^2$. Accounting for all $r^2+1$ vertices across pruned vertices ($p_0 r$), endpoint neighbors ($\le 2\tau q_1 r$), chosen raw parts ($q_1 r + \sum_{\text{ch}} b_i$), surviving short lists ($\le (1-\varepsilon)r(F - q_1)$), and long cliques ($\sum_{\text{long}}(1 - x_i)r$, of which there are $r - q_1 - F$), we cancel $r^2$ and $q_1 r$ to obtain
+\[
+r\sum_{\text{long}} x_i + \varepsilon F r + (1 - \varepsilon - 2\tau) q_1 r \;\le\; p_0 r + \sum_{\text{ch}} b_i - 1.
+\]
+Since $1 - \varepsilon - 2\tau = \varepsilon$, adding $\sum_{\text{long}} (b_i)_+$ to both sides and noting that chosen and long parts are disjoint gives
+\[
+\sum_{\text{long}} x'_i + \varepsilon(F + q_1) \;\le\; p_0 + \frac{1}{r}\sum_{i=1}^r (b_i)_+ - \frac{1}{r} \;<\; p_0 + \frac{1}{2} \;<\; \frac{1}{\tau} + \frac{1}{2} =: D.
+\]
+Each crossing edge deleted by pruning loses at least one incidence in $\sum_{\text{long}} y_i r^2$, while surviving crossing edges contribute at most two incidences, so $\sum_{\text{long}} y_i \le 2 - \tau p_0$. Defining $\ell_i := y_i + x'_i$, we see that $\ell_i r^2$ bounds the entire target cut of $C_i$ (including edges inside its own raw part, since at most $x'_i r$ vertices of raw part $i$ lie outside $C_i$), and
+\[
+\sum_{\text{long}} \ell_i \;\le\; 2 - \tau p_0 + p_0 + \frac{1}{2} \;=\; \frac{5}{2} + (1 - \tau) p_0 \;<\; \frac{5}{2} + \frac{1-\tau}{\tau} =: Y.
+\]
+Moreover, the integer $e_0 := F + q_1$ satisfies $\varepsilon e_0 < D$, hence $e_0 \le \lfloor D/\varepsilon \rfloor = 361 =: e_{0,\max}$ (since $D = 2493/986 < 362 \cdot \frac{7}{1000}$).
+
+\begin{theorem}[Breakpoint-free width selection]\label{thm:width}
+There exists an integer $s$ with $K \le s < S$ and a subfamily of $r - h$ ordinary cliques ($h := s - 1$) satisfying
+\begin{equation}\label{eq:ordinary}
+K \le s < S, \quad r \ge R s^2, \quad x_i \le \ell_i \le \frac{A}{s}, \quad
+\sum \ell_i \le Y, \quad \sum x_i \le D, \quad \sigma := \sum x_i^2 \le \frac{B}{s}.
+\end{equation}
+\end{theorem}
+\begin{proof}
+Set aside the $K - e_0 - 1 \ge K - e_{0,\max} - 1 = 1238$ long cliques with the largest values of $a_i := \ell_i / A$, and put $\gamma_{\mathrm{sa}} := (K - e_{0,\max} - 1)/K = 1238/1600$. On the remaining long cliques define $Q_i := x_i^2/(4B)$. Because $x_i \le \ell_i$ and $A^2 \le 4B$, we have $Q_i \le a_i^2$ for every row. For $z > 0$, define
+\[
+s(z) := K + \#\{i \text{ remaining} : a_i > z\}, \qquad F(z) := s(z) z + \sum_{\substack{i \text{ remaining}\\ a_i \le z}} \frac{Q_i}{z}.
+\]
+Each positive remaining row contributes $z$ for $z < a_i$ and $Q_i/z$ for $z \ge a_i$; its full integral against $dz/z$ on $(0, \infty)$ is $a_i + Q_i/a_i \le \ell_i/A + A x_i/(4B)$.
+
+Assume for contradiction that $F(z) \ge 1$ for all $z \in [1/S, 1/K]$. Put $u := K \max_{\text{rem}} a_i$ (zero if empty) and $Q := K \sum_{\text{rem}} Q_i$. For every remaining row $i$, its lower tail $\int_0^{1/S} \mathrm{row}_i(z)\,dz/z$ is at least $\mathrm{row}_i(1/S)$: if $a_i \ge 1/S$, equality holds; if $0 < a_i < 1/S$, the integral equals $a_i + Q_i/a_i - S Q_i$, and since $Q_i \le a_i^2$ and $S a_i < 1$, we have $a_i^2 + Q_i \ge 2 Q_i > 2 S a_i Q_i$, yielding $a_i + Q_i/a_i - S Q_i > S Q_i = \mathrm{row}_i(1/S)$. Adding $K/S$ gives $\sum_{\text{rem}}(\text{below } 1/S) + K/S \ge F(1/S) \ge 1$.
+
+\emph{Case 1: $u \ge 1$.} Each of the $\ge \gamma_{\mathrm{sa}} K$ set-aside rows has $a_i \ge u/K \ge 1/K$, so $\sum_{\text{set-aside}}(a_i + Q_i/a_i) \ge \gamma_{\mathrm{sa}}$. Dropping the nonnegative upper tail above $1/K$, we get
+\[
+\ln(S/K) \;\le\; \int_{1/S}^{1/K} F(z)\,\frac{dz}{z} \;\le\; (1 - K/S) + \sum_{\text{rem}}(a_i + Q_i/a_i) - (1 - K/S) \;\le\; \frac{Y}{A} + \frac{AD}{4B} - \gamma_{\mathrm{sa}}.
+\]
+
+\emph{Case 2: $u \in [K/S, 1)$.} On $[u/K, 1/K]$, no remaining row has $a_i > z$, so $F(z) = Kz + Q/(Kz)$ identically. Splitting $\int_{1/S}^{1/K}$ at $u/K$ gives
+\[
+\int_{1/S}^{1/K} F(z)\,\frac{dz}{z} \;\ge\; \ln\!\left(\frac{Su}{K}\right) + \int_{u/K}^{1/K} \left(K + \frac{Q}{K z^2}\right) dz
+\;=\; \ln(S/K) + \ln u + (1 - u) + Q\left(\frac{1}{u} - 1\right).
+\]
+On the other hand, since every remaining row has $a_i \le u/K < 1/K$, its upper tail above $1/K$ is exactly $\int_{1/K}^\infty (Q_i/z^2)\,dz = K Q_i$, summing to $Q$. Hence $\int_{1/S}^{1/K} F(z)\,dz/z \le \sum_{\text{rem}}(a_i + Q_i/a_i) - Q$. Canceling $-Q$ on both sides and adding the set-aside cost $\ge \gamma_{\mathrm{sa}} u$ yields
+\[
+\ln(S/K) \;\le\; \frac{Y}{A} + \frac{AD}{4B} - \left[1 - (1 - \gamma_{\mathrm{sa}})u + \frac{Q}{u} + \ln u\right].
+\]
+If $u \in [1/2, 1)$, testing $F(u/K) \ge 1$ gives $u + Q/u \ge 1$, so the bracket is at least $g_1(u) := 2 - (2 - \gamma_{\mathrm{sa}})u + \ln u$. Since $g_1''(u) = -1/u^2 < 0$, $g_1$ is concave on $[1/2, 1]$, attaining its minimum at an endpoint: $g_1(u) \ge \min(g_1(1/2), g_1(1)) = \min(1 + \gamma_{\mathrm{sa}}/2 + \ln(1/2),\, \gamma_{\mathrm{sa}})$. If $u \in [K/S, 1/2)$, then $1/(2K) \in (u/K, 1/K]$ and testing $F(1/(2K)) \ge 1$ gives $1/2 + 2Q \ge 1$, i.e.\ $Q \ge 1/4$. Thus the bracket is at least $g_2(u) := 1 - (1 - \gamma_{\mathrm{sa}})u + \frac{1}{4u} + \ln u$. Note that $g_2'(u) = \bigl(-(1-\gamma_{\mathrm{sa}})u^2 + u - \frac{1}{4}\bigr)/u^2$ has a unique root $u^*$ in $(0, 1/2]$, negative on $(0, u^*)$ and positive on $(u^*, 1/2]$. Our exact rational witnesses $u_{\mathrm{lo}} = 133/500$ and $u_{\mathrm{hi}} = 2661/10000$ satisfy $g_2'(u_{\mathrm{lo}}) \le 0 \le g_2'(u_{\mathrm{hi}})$, so $u_{\mathrm{lo}} \le u^* \le u_{\mathrm{hi}}$. By monotonicity on $(0, u_{\mathrm{lo}}]$ and $[u_{\mathrm{hi}}, 1/2]$ and termwise monotonicity on $[u_{\mathrm{lo}}, u_{\mathrm{hi}}]$, for all $u \in (0, 1/2]$,
+\[
+g_2(u) \;\ge\; 1 - (1 - \gamma_{\mathrm{sa}}) u_{\mathrm{hi}} + \frac{1}{4 u_{\mathrm{hi}}} + \ln(u_{\mathrm{lo}}).
+\]
+
+\emph{Case 3: $u < K/S$.} Then $F(z) = Kz + Q/(Kz)$ on all of $[1/S, 1/K]$, testing at $1/(2K)$ gives $Q \ge 1/4$, and integrating over $[1/S, 1/K]$ gives $1 - K/S + Q(S/K - 1) \le \sum_{\text{rem}}(a_i + Q_i/a_i) - Q$, forcing $1 - K/S + S/(4K) \le Y/A + AD/(4B)$.
+
+In Cases~1--2, the certified exact rational logarithm bounds (Section~\ref{sec:verify}) give $\mathrm{saving}_{\mathrm{lb}} > 0.55503$ and
+\[
+\frac{Y}{A} + \frac{AD}{4B} - \mathrm{saving}_{\mathrm{lb}} \;<\; 6.1435 \;<\; 6.1737 \;<\; \ln(480) = \ln(S/K),
+\]
+contradicting Cases~1--2; Case~3 fails because $1 - K/S + S/(4K) > 120 > 6.70 > Y/A + AD/(4B)$ (all verified in \code{Erdos617.section2_width_valid}).
+
+Thus some $z \in [1/S, 1/K]$ satisfies $F(z) < 1$. Put $s := s(z)$, $h := s - 1$, and retain the remaining cliques with $a_i \le z$ (there are $r - e_0 - (K - e_0 - 1) - (s - K) = r - h$ of them). Since $s z < F(z) < 1$ and $z \ge 1/S$, we have $K \le s < S$ and $\ell_i \le A z < A/s$. Finally, $4 s z(1 - s z) \le 1$ gives $\sigma = 4B \sum Q_i < 4B z(1 - s z) \le B/s$.
+\end{proof}
+
+By Lemma~\ref{lem:transversal}, since every ordinary clique has total incident external cut at most $(A/K)r^2$, arbitrary sublists of size at least $m_{\mathrm{ord}} r$ with $m_{\mathrm{ord}} := 411/10000$ admit an independent transversal, as $4 A / K = 27/16000 < (411/10000)^2 = m_{\mathrm{ord}}^2$.
+
+\section{Exterior Sampling with Randomized Redraws}\label{sec:sec3}
+
+Fix the shared high-degree threshold $t := 27/200 = 0.135$ and deficit target $c := 89/1000 = 0.089$. Let $G$ consist of all exterior vertices (outside the $r - h$ ordinary cliques) having at most $t r$ target neighbors in every ordinary clique. If $|G| \ge hr$, let $G_0 \subseteq G$ be an arbitrary subset of size $hr$; otherwise set $G_0 := G$. Write $|G_0| = (h - \Delta) r$ with $0 \le \Delta \le h$. Note that $G$, $G_0$, and $\Delta$ depend solely on the ordinary cliques and $t$.
+
+We run the sampling-and-repair pipeline of Sections~\ref{sec:sec3}--\ref{sec:sec5} twice with distinct parameters $(f_\ell, L_\ell, a_\ell, \sigma_\ell)$ ($\ell \in \{1, 2\}$):
+\[
+(f_1, L_1, a_1, \sigma_1) = \left(\frac{17}{40},\, \frac{533}{1000},\, \frac{251}{100},\, \frac{103}{200}\right), \qquad
+(f_2, L_2, a_2, \sigma_2) = \left(\frac{211}{500},\, \frac{67}{125},\, \frac{249}{100},\, \frac{131}{250}\right).
+\]
+In either run, drop the subscript $\ell$ and set $\rho := f/s$, $x_{\max} := A/K = 27/64000$, and
+\[
+\alpha := \frac{t}{\sigma(1 - t)} \in (0, 1], \qquad J := \frac{1 + \alpha}{1 - x_{\max}}.
+\]
+Note that $\frac{1}{2} \le \sigma < L$, $\tau < L$, and $f + L + x_{\max} + m_{\mathrm{ord}} < 1$.
+
+If $|G| < hr$, call all exterior vertices outside $G$ \emph{senders}; their number divided by $r$ is $\Delta + \sum x_i + 1/r$. Call an attachment $(y, C_i)$ \emph{high} if $\deg(y, C_i) > t r$ and \emph{strong} if $\deg(y, C_i) > \sigma r$.
+
+\begin{lemma}[Universal arrival caps and globalized normalized row charge]\label{lem:charge}
+Suppose $M > 0$ satisfies both endpoint inequalities
+\begin{equation}\label{eq:M-cap}
+M\left(\theta - \frac{1}{r_{\min}}\right) \ge 1 \qquad\text{and}\qquad
+M\left(\theta - \frac{1}{r_{\min}} + \left(1 - \frac{M}{2}\right) x_{\max}\right) \ge 1,
+\end{equation}
+where $r_{\min} = 2^{54}$. Then in every ordinary clique $C_i$ of deficit $d = x_i r$, at most $M d$ exterior vertices have $\deg(y, C_i) > \theta r$. In particular, for high arrivals ($\theta = t$, cap $M_{\mathrm{high}} \ge 2$) with $q_y := \deg(y, C_i)/|C_i|$ and $m_i := n_i/r \le M_{\mathrm{high}} x_i$,
+\begin{equation}\label{eq:rowcharge}
+\frac{1}{r}\sum_{\text{high } y} q_y \;\le\; x_i + \frac{\frac{1}{2}M_{\mathrm{high}}^2 - M_{\mathrm{high}} + 1}{1 - x_{\max}}\, x_i^2 + \frac{M_{\mathrm{high}}}{2(1 - x_{\max}) r}\, x_i.
+\end{equation}
+\end{lemma}
+\begin{proof}
+If $d = 0$, applying~\eqref{eq:arrivals} to a single arrival gives $\deg(y, C_i) \le 1 \le \theta r$, so $n = 0$. If $d \ge 1$ and $n > M d$, choose a subset of $n_0 := \lfloor M d \rfloor + 1$ arrivals, so $M d < n_0 \le M d + 1$. Applying~\eqref{eq:arrivals} to these $n_0$ arrivals gives
+\begin{align*}
+(r - 1) d &\;\ge\; n_0\left(\theta r + d - \frac{n_0 + 1}{2}\right)
+\;>\; (M d)\left(\theta r + d - \frac{M d + 2}{2}\right) \\
+&\;=\; r d \cdot M\left(\theta - \frac{1}{r} + \left(1 - \frac{M}{2}\right) x_i\right).
+\end{align*}
+Because $x_i \mapsto \theta - 1/r_{\min} + (1 - M/2) x_i$ is affine on $[0, x_{\max}]$,~\eqref{eq:M-cap} implies that its minimum on $[0, x_{\max}]$ is at least $1/M$, forcing $(r-1)d > r d$, a contradiction. Thus $n \le M d$.
+
+For~\eqref{eq:rowcharge}, dividing~\eqref{eq:arrivals} by $r|C_i| = r^2(1 - x_i)$ and using the universal identity \code{Erdos617.normalized_row_charge_identity} yields
+\[
+\frac{1}{r}\sum_{\text{high } y} q_y \;\le\; x_i + \frac{\frac{1}{2}m_i^2 - m_i x_i + x_i^2 + (m_i/2 - x_i)/r}{1 - x_i}.
+\]
+Drop $-x_i/r \le 0$. Since $m_i \mapsto \frac{1}{2}m_i^2 - m_i x_i + x_i^2$ is convex on $[0, M_{\mathrm{high}} x_i]$ and $M_{\mathrm{high}} \ge 2$, its maximum is attained at $m_i = M_{\mathrm{high}} x_i$, giving~\eqref{eq:rowcharge}.
+\end{proof}
+
+We apply Lemma~\ref{lem:charge} with exact rational caps $M_{\mathrm{high}} = 37357/5000$ (both runs) and $M_{\mathrm{str},1} = 19419/10000$, $M_{\mathrm{str},2} = 3817/2000$. Summing the final $O(1/r)$ term of~\eqref{eq:rowcharge} globally across all ordinary rows adds only
+\[
+\mathrm{extra}_r \;:=\; \frac{M_{\mathrm{high}} D}{2(1 - x_{\max}) r_{\min}} \;<\; 10^{-14},
+\]
+eliminating the $\approx +2.7 x_i^2$ overhead incurred by bounding $1/r \le x_i$.
+
+Independently for each sender $y$, execute the following randomized trial:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+\item If $y$ has \emph{no strong row}, accept $y$ without a representative.
+\item If $y$ has \emph{at least two strong rows}, reject $y$.
+\item If $y$ has a \emph{unique strong row} $j$, draw $u_1 \in C_j$ uniformly at random. If $u_1$ is a target non-neighbor of $y$, select $u := u_1$. Otherwise, with probability $\alpha$, draw $u_2 \in C_j$ independently and uniformly: if $u_2$ is a non-neighbor of $y$, select $u := u_2$, else reject. (With probability $1 - \alpha$ after a neighbor $u_1$, reject immediately.) For a selected $u$, apply the two-clique filter: reject if in any other ordinary row $i \neq j$, $\deg(y, C_i) + \deg(u, C_i) > L r$; otherwise accept $y$ with representative $u$.
+\end{itemize}
+
+\begin{lemma}[Credit and acceptance lower bound]\label{lem:credit}
+Before the two-clique filter, every sender $y$ satisfies $\Prob(y \text{ rejected}) + t\,\Prob(y \text{ accepted}) \le \sum_{\text{high } i} q_{y,i}$, and every non-neighbor $u \in C_j$ of a unique-strong sender $y$ is selected with probability at most $J/r$. Furthermore, letting $M_{\mathrm{acc}} r$ be the expected number of accepted senders (after the filter) and
+\[
+\lambda \;:=\; \frac{\frac{1}{2}M_{\mathrm{high}}^2 - M_{\mathrm{high}} + 1}{1 - x_{\max}}\cdot \frac{B}{K}
+\;+\; \frac{J Y (A^2 + 1/R)}{K^2 \min\bigl(\sigma(L - \sigma),\, \tau(L - \tau)\bigr)} \;+\; \mathrm{extra}_r,
+\]
+we have
+\begin{equation}\label{eq:accept}
+(1 - t) M_{\mathrm{acc}} \;\ge\; \Delta - \lambda.
+\end{equation}
+\end{lemma}
+\begin{proof}
+If $y$ has no strong row, it is accepted with probability $1$ and has at least one high row $i$ with $q_{y,i} > t$. If $y$ has at least two strong rows, it is rejected with probability $1 \le 2\sigma < \sum_{\text{strong } j} q_{y,j}$ since $\sigma \ge 1/2$. If $y$ has a unique strong row $j$, let $q := q_{y,j} = \deg(y, C_j)/|C_j| > \sigma$. Before the filter, $\Prob(\text{rej}) = q(1 - \alpha + \alpha q)$ and $\Prob(\text{acc}) = (1-q)(1+\alpha q)$. By the exact identity \code{Erdos617.redraw_credit_identity},
+\[
+\Prob(\text{rej}) + t\,\Prob(\text{acc}) - q \;=\; (1 - q)\bigl(t - \alpha(1 - t) q\bigr) \;\le\; (1 - q)\bigl(t - \alpha(1 - t) \sigma\bigr) \;=\; 0.
+\]
+For any fixed non-neighbor $u \in C_j$, $\Prob(u \text{ selected}) = (1 + \alpha q)/|C_j| \le (1 + \alpha)/((1 - x_{\max})r) = J/r$.
+
+For the two-clique filter at a foreign row $i \neq j$, we have $d_y := \deg(y, C_i)/r \le \sigma$ (uniqueness of $j$) and $d_u := \deg(u, C_i)/r \le \tau$ (pruning in Section~\ref{sec:sec2}). Whenever $d_y + d_u > L$, we have $d_y \in (L - \tau, \sigma]$ and $d_y d_u \ge d_y(L - d_y) \ge \min(\sigma(L - \sigma), \tau(L - \tau))$ by concavity of $x(L - x)$. By~\eqref{eq:twoclique}, since $x_i, x_j \le A/s$ and $1/r \le 1/(R s^2)$, we have
+\[
+\sum_{u \in C_j} d_u \;\le\; r\left(\frac{1}{r} + x_i x_j\right) \;\le\; r\cdot \frac{A^2 + 1/R}{s^2} \;\le\; r\cdot \frac{A^2 + 1/R}{K^2}.
+\]
+Summing $d_y$ over all unique-strong senders $y$ and all foreign rows $i$ yields at most $Y r$ (each sender has a unique $j$, and each ordinary clique $C_i$ has total external cut at most $\ell_i r^2$). Multiplying by $J/r$, dividing by $\min(\sigma(L-\sigma), \tau(L-\tau))$, and normalizing by $r$ bounds the expected normalized filter rejections by the middle term of $\lambda$. Summing~\eqref{eq:rowcharge} over all ordinary rows ($\sum x_i^2 \le B/K$, $\sum x_i \le D$) yields $\E[\text{rej}]/r + t M_{\mathrm{acc}} \le \sum x_i + \lambda$. Subtracting from $\E[\text{rej}]/r + M_{\mathrm{acc}} = \Delta + \sum x_i + 1/r$ yields~\eqref{eq:accept}.
+\end{proof}
+
+Form $W$ by including $G_0$ deterministically and independently thinning accepted senders with a common probability $p_{\mathrm{thin}} \in [0, 1]$:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+\item \textbf{Choice 1 (Oversample, parameters $\ell = 1$):} Assuming $\Delta \ge c$, set $z := t c - \lambda_1 > 0$. By~\eqref{eq:accept}, $M_{\mathrm{acc}} \ge (\Delta - \lambda_1)/(1 - t) = \Delta + (t\Delta - \lambda_1)/(1 - t) > \Delta + z$, so we can choose $p_{\mathrm{thin}}$ such that $\E|W| = (h + z)r$.
+\item \textbf{Choice 2 (Stability, parameters $\ell = 2$):} Using $\Delta < c$ (proved by Choice~1), choose $p_{\mathrm{thin}}$ so that $\E|W| = (h - u)r$ is as close to $hr$ as possible without exceeding it, where $0 \le u \le \lambda_2$ (if $|G| \ge hr$, simply take $W = G_0$ and $u = 0$). Then $\E|W \setminus G_0| \le \Delta r < cr$.
+\end{itemize}
+In both choices, $|W \setminus G_0|$ is a sum of mutually independent $\{0,1\}$ indicators, so $\Var(|W|) = \Var(|W \setminus G_0|) \le \E|W \setminus G_0|$. In Choice~1, $\E|W \setminus G_0| = (\Delta + z)r < (h + 1)r = sr$; in Choice~2, $\E|W \setminus G_0| < cr < sr$. Thus $\Var(|W|) < sr$ in both choices.
+
+\section{The Repaired Conflict Graph}\label{sec:sec4}
+
+On the realized vertex set $W$, retain all original target edges and add new conflict edges between distinct vertices $y, y' \in W$ whenever:
+\begin{enumerate}[label=(\roman*),leftmargin=2em,itemsep=1pt]
+\item their representatives lie in the same ordinary row or are target-adjacent;
+\item the representative of one is target-adjacent to the other vertex; or
+\item their random arcs (defined below) intersect in some ordinary row $i$.
+\end{enumerate}
+Define the \emph{load} $l_{yi}$ of $y \in W$ at ordinary row $i$ as $(\deg(y, C_i) + \deg(u_y, C_i))/r$ if $y$ has a representative $u_y \notin C_i$, as $\deg(y, C_i)/r$ if $y$ has no representative, and as $0$ if $y$ is represented in $C_i$. By the two-clique filter and definition of $G_0$, $0 \le l_{yi} \le L$ deterministically. For each ordinary row $i$ and each $y \in W$ with $l_{yi} > \rho$, assign a half-open arc of length $l_{yi} - \rho$ on a circle of circumference $L$ with independent uniform starting points.
+
+\begin{lemma}[Independence number and expected new-edge bound]\label{lem:repaired}
+The repaired graph on $W$ has independence number at most $h = s - 1$. Let $P$ denote the expected number of newly added edges divided by $r^2$. Define the deterministic quantities
+\begin{align*}
+E_i &:= \frac{1}{r^2}\E\bigl[e(W, C_i)\bigr] \;\le\; \ell_i, &
+F_i &:= \frac{1}{r^2}\E\bigl[\text{rep edges from } j \neq i \text{ to } C_i\bigr], \\
+N_i &:= \frac{1}{r}\#\{\text{unique-strong senders at } i\} \;\le\; M_{\mathrm{str}} x_i, &
+w &:= \frac{\|E\|_2}{2\sqrt{\rho}}, \quad T := \sum_i N_i E_i.
+\end{align*}
+Put $b_{\mathrm{same}} := \frac{(1-\sigma)(1+\alpha\sigma)}{2\sigma}$, $b := J + b_{\mathrm{same}}$, and
+\[
+e_* := \frac{J M_{\mathrm{str}}}{2\sqrt{f}}\left(\frac{D}{\sqrt{RK}} + \frac{B^{3/2}}{K}\right), \qquad
+d_* := \frac{J^2 M_{\mathrm{str}}^2}{2}\left(\frac{D^2}{r_{\min}} + \frac{B^2}{K^2}\right).
+\]
+Then
+\begin{equation}\label{eq:newedges}
+P \;\le\; \frac{(w + e_*)^2}{L} + b T + d_*, \qquad T \;\le\; \frac{2 M_{\mathrm{str}} \sqrt{f B}}{K}\, w.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Suppose $W$ contained an independent set $S_0$ of size $s = h + 1$ in the repaired graph. By~(i)--(ii), $S_0$ together with its distinct-row representatives forms a target-independent set covering at most $s$ ordinary rows. In every unrepresented ordinary row $i$, the arcs of vertices in $S_0$ are pairwise disjoint on the circle of circumference $L$, so $\sum_{y \in S_0} l_{yi} \le s\rho + L = f + L$. Thus at least $(1 - x_{\max} - f - L)r > m_{\mathrm{ord}} r$ vertices of $C_i$ are non-adjacent to $S_0$ and all its representatives. Lemma~\ref{lem:transversal} completes the remaining rows to a target-independent set of size $r+1$, a contradiction.
+
+For the second inequality in~\eqref{eq:newedges}, Cauchy--Schwarz gives $T \le M_{\mathrm{str}} \sqrt{\sigma}\,\|E\|_2 \le M_{\mathrm{str}}\sqrt{B/s}\cdot 2\sqrt{f/s}\, w \le (2 M_{\mathrm{str}}\sqrt{fB}/K)\,w$.
+
+For the first inequality in~\eqref{eq:newedges}, we bound each source of new edges:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Intersecting arcs:} By~\eqref{eq:twoclique}, $F_i \le J\sum_{j \neq i} N_j(1/r + x_i x_j) \le J M_{\mathrm{str}}(D/r + \sigma x_i)$. Since the constant vector $D/r$ over $< r$ rows has $\ell_2$-norm at most $D/\sqrt{r} \le D/(\sqrt{R}\, s)$ and $\|(\sigma x_i)\|_2 = \sigma^{3/2} \le B^{3/2}/s^{3/2}$, dividing by $2\sqrt{\rho} = 2\sqrt{f/s}$ gives $\|F\|_2/(2\sqrt{\rho}) \le e_*$. In a fixed row $i$, let $n_i r$ be the expected number of vertices in $W$ of load $> \rho$. Two nonempty arcs of lengths $a, b$ intersect with probability at most $(a+b)/L$; expanding over ordered pairs of distinct vertices and using independence between distinct vertices yields expected normalized arc conflicts at most $n_i(E_i + F_i - \rho n_i)/L \le (E_i + F_i)^2/(4\rho L)$ (via \code{Erdos617.arc_quadratic_completion}). Summing over $i$ and applying Minkowski's inequality gives $\|E + F\|_2^2/(4\rho L) \le (w + e_*)^2/L$.
+\item \emph{Representatives hitting other vertices of $W$:} For each unique-strong sender $y$ at row $i$ and each $u \in C_i$, $u$ is chosen with probability at most $J/r$ independently of the inclusion of all other vertices $y' \in W$. Summing over edges from $u$ to $W \setminus \{y\}$ and over the $N_i r$ senders yields expected normalized cost at most $J T$.
+\item \emph{Same-row representatives:} Let $m_i r$ be the expected number of accepted senders represented in $C_i$. For each unique-strong sender $y$ at $i$, its acceptance probability is at most $(1 - q_y)(1 + \alpha q_y)$. Since $\frac{d}{dq}[(1-q)(1+\alpha q)] = \alpha - 1 - 2\alpha q < 0$ for $q \ge 0$ (as $\alpha \le 1$), this is maximized at $q_y = \sigma$, giving $m_i \le (1-\sigma)(1+\alpha\sigma) N_i$. Meanwhile, every accepted sender represented in $C_i$ has $\deg(y, C_i) > \sigma r$, so $\sigma m_i \le E_i$. Hence the expected normalized same-row conflict count is at most $\sum_i m_i^2/2 \le b_{\mathrm{same}} T$.
+\item \emph{Adjacent representatives across distinct rows:} By~\eqref{eq:twoclique} and independence, this contributes at most $J^2 \sum_{i < j} N_i N_j(1/r + x_i x_j) \le \frac{1}{2} J^2 M_{\mathrm{str}}^2(D^2/r + \sigma^2) \le d_*$.
+\end{itemize}
+Summing these four bounds yields~\eqref{eq:newedges}.
+\end{proof}
+
+\section{Signed Count, Tur\'an-Residual Cancellation, and Two-Case Stability}\label{sec:sec5}
+
+For each outcome of the repaired graph on $W$, apply Lemma~\ref{lem:greedy} with $p = h$ and $d = r$ (valid by Lemma~\ref{lem:repaired}) to obtain parts $R_1, \dots, R_h$, and define the nonnegative random variable
+\[
+Z \;:=\; \frac{1}{r^2}\left(\sum_{j=1}^h (|R_j| - r)^2 + X_W\right),
+\]
+where $X_W$ counts crossing edges in the repaired graph on $W$. Put $v := hr - |W|$, and for any subset $I$ of ordinary cliques set $H := h + |I|$, $D_I := \sum_{i \in I} x_i$, and $l := v + r D_I$, so $|W \cup \bigcup_{i \in I} C_i| = Hr - l$.
+
+On $W \cup \bigcup_{i \in I} C_i$,~\eqref{eq:greedy-lin} bounds twice the edge count of each of the $r-1$ non-target colors from below by $r H(H-1) - 2(H-1)l$ when $l \ge 0$ and by $r H(H-1) - 2 H l$ when $l < 0$. The doubled original target edge count inside $W$ is at least $h r(r-1) - (2r-1)v + r^2 Z - 2 P_0$ (where $P_0$ counts new edges in this outcome), and inside $\bigcup_{i \in I} C_i$ is $(H-h)r(r-1) - (2r-1)r D_I + r^2\sum_{i \in I} x_i^2$ (dropping edges between distinct tested cliques). Subtracting from $(Hr - l)(Hr - l - 1)$ and invoking the exact polynomial identities \code{Erdos617.signed_count_nonneg} and \code{Erdos617.signed_count_neg} gives
+\begin{equation}\label{eq:signed}
+2\sum_{i \in I} e(W, C_i) + r^2 Z \;\le\; 2 P_0 + r H(H-1) + l^2 - r^2 \sum_{i \in I} x_i^2
++ \begin{cases}
+-2(H-1)l & l \ge 0,\\
+2(r-H)l & l < 0.
+\end{cases}
+\end{equation}
+Since $1 \le H \le r$, the piecewise final term is always $\le 0$, and is also always $\le 2(r - H) l$ for both signs of $l$.
+
+\begin{lemma}[Exact Tur\'an-residual cancellation and Choice~1/Choice~2 bounds]\label{lem:signed-exp}
+\leavevmode
+\begin{enumerate}[label=(\alph*),leftmargin=2em,itemsep=2pt]
+\item In Choice~1, taking $I = \emptyset$ in~\eqref{eq:signed} yields
+\begin{equation}\label{eq:eq8}
+P \;\ge\; \left(1 - \frac{1}{RK}\right) z - \frac{z^2}{2} - \frac{1}{2R} =: P_{\mathrm{rhs}}.
+\end{equation}
+\item Independently of $W$, include each ordinary row $i$ in $I$ with probability $\pi_i := \frac{a E_i}{4\rho} + b N_i < 1$. Put
+\[
+C := \frac{a Y}{4 f} + \frac{b M_{\mathrm{str}} D}{K}, \qquad
+g := a\sqrt{\frac{B}{4f}}, \qquad
+\eta := \frac{(1 + C)^2}{2R}, \qquad
+d_{0,\mathrm{base}} := \frac{b M_{\mathrm{str}} B}{K}.
+\]
+Then $\sum \pi_i \le C s$, $\mu_D := \E[D_I] = \sum \pi_i x_i \le g w + d_{0,\mathrm{base}}$, and
+\begin{equation}\label{eq:eq9}
+a w^2 + b T + \frac{\E[Z]}{2} \;\le\; P + \eta + \frac{1}{2}\bigl(\mu_D + \E[v]/r\bigr)^2.
+\end{equation}
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) With $I = \emptyset$, $H = h = s - 1$ and $l = v$, with $\E[v] = -zr$ and $\Var(v) < sr$. Keeping $2(r - h)v$ for either sign of $v$ and dividing by $2r^2$ gives $0 \le P + (r h(h-1) + \Var(v))/(2r^2) + z^2/2 - (1 - h/r)z$. Since $h(h-1) + s = (s-1)(s-2) + s = s^2 - 2s + 2 < s^2$ (for $s \ge 2$) and $h/r < s/(R s^2) \le 1/(RK)$, we get~\eqref{eq:eq8}.
+
+(b) Check $\pi_i \le \frac{a A}{4 f} + \frac{b M_{\mathrm{str}} A}{K} < 1$ (verified for both runs). Since $\sum \pi_i \le C s$ and $\Var(|I|) = \sum \pi_i(1-\pi_i) \le \E|I|$, we compute
+\begin{align*}
+\E[H(H-1)] + \frac{\Var(v)}{r}
+&\;<\; (h + \E|I|)^2 + \Var(|I|) - (h + \E|I|) + s \\
+&\;\le\; \bigl((1 + C) s - 1\bigr)^2 + 1 \;\le\; (1 + C)^2 s^2,
+\end{align*}
+where the final inequality is \code{Erdos617.turan_residual_cancellation}. Dividing by $2r^2$ gives at most $(1+C)^2 s^2/(2r) \le (1+C)^2/(2R) = \eta$. Next, because $W$ and $I$ are independent,
+\begin{align*}
+\E\left[l^2 - r^2 \sum_{i \in I} x_i^2\right]
+&\;=\; \Var(v) + r^2(\mu_D + \E[v]/r)^2 + r^2\Bigl(\Var(D_I) - \sum_i \pi_i x_i^2\Bigr) \\
+&\;\le\; \Var(v) + r^2(\mu_D + \E[v]/r)^2,
+\end{align*}
+since $\Var(D_I) = \sum \pi_i(1-\pi_i) x_i^2 \le \sum \pi_i x_i^2$. Finally, $\sum \pi_i E_i = a w^2 + b T$ and Cauchy--Schwarz gives $\sum \pi_i x_i \le \frac{a}{4\rho}\|E\|_2\sqrt{\sigma} + b M_{\mathrm{str}}\sigma \le g w + d_{0,\mathrm{base}}$. Dividing~\eqref{eq:signed} by $2r^2$ (dropping the nonpositive final term) yields~\eqref{eq:eq9}.
+\end{proof}
+
+\begin{proposition}[Choice~1 contradiction and Choice~2 stability bound]\label{prop:c1c2}
+We have $\Delta < c = 89/1000$. Consequently, Choice~2 produces a random repaired graph on $W$ with $\E|W \setminus G_0| < cr$ and $\E[Z] \le E_Z < 0.001645$.
+\end{proposition}
+\begin{proof}
+\emph{Choice 1:} Suppose $\Delta \ge c$. Here $\E[v]/r = -z$. Substitute~\eqref{eq:newedges} into~\eqref{eq:eq9} ($bT$ cancels identically) and split according to the sign of $\mu_D - z$:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Case A ($\mu_D \le z$):} Then $(\mu_D - z)^2/2 \le z^2/2$, yielding $0 \le -m_A w^2 + j_A w + k_A$ with $m_A = a_1 - 1/L_1$, $j_A = 2e_{*,1}/L_1$, and $k_A = \eta_1 + d_{*,1} + e_{*,1}^2/L_1 + z^2/2$.
+\item \emph{Case B ($\mu_D > z$):} Then $0 < \mu_D - z \le g_1 w + d_{0,B}$ where $d_{0,B} := d_{0,\mathrm{base},1} - z$, yielding $0 \le -m_B w^2 + j_B w + k_B$ with $m_B = a_1 - 1/L_1 - g_1^2/2$, $k_B = \eta_1 + d_{*,1} + e_{*,1}^2/L_1 + d_{0,B}^2/2$, and $j_B = 2e_{*,1}/L_1 + g_1 d_{0,B}$ (bounded above using $g_{1,\mathrm{lb}} d_{0,B}$ since $d_{0,B} < 0$).
+\end{itemize}
+At $w_0 := 159/2500$, both quadratics are strictly negative and strictly decreasing ($2 m_A w_0 > j_A$ and $2 m_B w_0 > j_B$), forcing $w < w_0$ in both cases. Substituting $w < w_0$ into~\eqref{eq:newedges} yields $P < (w_0 + e_{*,1})^2/L_1 + b_1 T_{\mathrm{coef},1} w_0 + d_{*,1} < 0.00791 < 0.00799 < P_{\mathrm{rhs}}$ (verified in \code{Erdos617.choice1_contradiction_valid}), contradicting~\eqref{eq:eq8}. Hence $\Delta < c$.
+
+\emph{Choice 2:} Here $\E[v]/r = u \in [0, \lambda_2]$, so $0 \le \mu_D + u \le g_2 w + d_{0,2}$ with $d_{0,2} := d_{0,\mathrm{base},2} + \lambda_2$. Substituting~\eqref{eq:newedges} into~\eqref{eq:eq9} yields $\E[Z]/2 \le -m_2 w^2 + j_2 w + k_{0,2} \le k_{0,2} + j_2^2/(4 m_2)$, hence $\E[Z] \le E_Z := 2(k_{0,2} + j_2^2/(4m_2)) < 0.001645$.
+\end{proof}
+
+\section{Chebyshev--Markov Decoupling, Exact \texorpdfstring{$e_3$}{e3} Bound, and Simultaneous Extension}\label{sec:sec6}
+
+Fix a deterministic tie-breaking rule for the greedy partition $\{R_j\}$ of Choice~2, and set $\varepsilon_\delta := 10^{-4}$, $\beta_Z := 1001/1000$, and $p_a := p_o := 1/6$.
+
+\begin{lemma}[Chebyshev--Markov decoupling]\label{lem:cheb}
+There exists a realization $\omega$ of Choice~2 simultaneously satisfying
+\[
+\frac{|W \setminus G_0|}{r} \;\le\; c + \varepsilon_\delta \qquad\text{and}\qquad V + X = Z \;\le\; Z_0 := \beta_Z E_Z,
+\]
+where $X := X_W / r^2$ and $V := Z - X = r^{-2}\sum_{j=1}^h (|R_j| - r)^2$.
+\end{lemma}
+\begin{proof}
+Since $|W \setminus G_0|$ is a sum of independent $\{0,1\}$ random variables with $\E|W \setminus G_0| < c r$ and hence $\Var(|W \setminus G_0|) < c r$, Chebyshev's inequality gives $\Prob(|W \setminus G_0| > (c + \varepsilon_\delta)r) \le c/(\varepsilon_\delta^2 r)$. By Markov's inequality on $Z \ge 0$, $\Prob(Z > \beta_Z E_Z) \le \E[Z]/(\beta_Z E_Z) \le 1/\beta_Z$. Since $c/(\varepsilon_\delta^2 r_{\min}) + 1/\beta_Z < 1$ (verified in \code{Erdos617.section6_chebyshev_and_intervals_valid}), a realization $\omega$ avoiding both bad events exists.
+\end{proof}
+
+Fix such an outcome $\omega$, and write $u := \sqrt{V} \ge 0$. Then $u \le \sqrt{Z_0} \le u_{\max} := 203/5000$ and $0 \le X \le Z_0 - u^2$. Restrict each part $R_j$ to $G_0$, and iteratively prune vertices whose current total original target degree into the other restricted parts exceeds $p_a r = r/6$. At most $(X/p_a) r$ vertices are pruned in total, and the surviving parts---called \emph{auxiliary rows}---have at most $X r^2$ original target crossing edges among them. Since $|R_j| \ge r - \sqrt{V}\,r$ for every $j$, every auxiliary row has fractional deficit at most
+\[
+e_a(\omega) \;:=\; c + \varepsilon_\delta + u + \frac{X}{p_a} \;\le\; c + \varepsilon_\delta + u + \frac{Z_0 - u^2}{p_a}.
+\]
+Because $2 u_{\max} < p_a = 1/6$, the exact identity
+\[
+\left(u_2 + \frac{Z_0 - u_2^2}{p_a}\right) - \left(u_1 + \frac{Z_0 - u_1^2}{p_a}\right) \;=\; (u_2 - u_1)\left(1 - \frac{u_1 + u_2}{p_a}\right) \;\ge\; 0 \qquad (0 \le u_1 \le u_2 \le u_{\max})
+\]
+(proved in Lean~4 as \code{Erdos617.vx_monotone_le}) shows that $u \mapsto u + (Z_0 - u^2)/p_a$ is nondecreasing on $[0, u_{\max}]$; in particular $e_a(\omega) \le c + \varepsilon_\delta + u_{\max} =: e_{a,\max} < 0.1297$. Every auxiliary vertex belongs to $G_0$, hence has degree at most $t r$ into each ordinary clique.
+
+Trim every ordinary clique $C_i$ by deleting vertices with total original target degree exceeding $p_o r = r/6$ outside $C_i$. Since the external cut of $C_i$ is at most $\ell_i r^2 \le x_{\max} r^2$, each trimmed ordinary clique retains at least $(1 - e_o) r$ vertices where $e_o := (1 + 1/p_o) x_{\max} = 7 x_{\max} < 0.00296$.
+
+\begin{lemma}[Exact $e_3$ load bound]\label{lem:e3}
+Let $U_1, \dots, U_h$ be independent random variables taking values in $[0, t]$, with $\mu := \sum_{j=1}^h \E[U_j]$. For any threshold $v \in (2t, 3t]$,
+\[
+\Prob\!\left(\sum_{j=1}^h U_j \ge v\right) \;\le\; \frac{\mu^3}{6 t^2 (v - 2t)}.
+\]
+\end{lemma}
+\begin{proof}
+Let $e_3(U) := \sum_{1 \le a < b < c \le h} U_a U_b U_c$. By independence and nonnegativity, $\E[e_3(U)] = \sum_{a<b<c} \E[U_a]\E[U_b]\E[U_c] \le \mu^3/6$. We claim that deterministically, whenever $U_1, \dots, U_h \in [0, t]$ satisfy $\sum U_j \ge v$, we have $e_3(U) \ge t^2(v - 2t)$. Decreasing coordinates only decreases $e_3(U)$, so we may assume $\sum U_j = v$. On the compact polytope $\{U \in [0, t]^h : \sum U_j = v\}$, $e_3$ attains a minimum. If two coordinates satisfy $0 < U_a \le U_b < t$, put $\delta := \min(U_a, t - U_b) > 0$ and replace $(U_a, U_b)$ by $(U_a - \delta, U_b + \delta)$. By the exact compression identity \code{Erdos617.e3_two_swap_identity},
+\[
+e_3(U') - e_3(U) \;=\; -\delta(U_b - U_a + \delta)\sum_{c \neq a, b} U_c \;<\; 0,
+\]
+because $\sum_{c \neq a,b} U_c = v - U_a - U_b > 2t - 2t = 0$. Hence at a minimizer at most one coordinate lies in $(0, t)$. Since $2t < v \le 3t$, the minimizer has exactly two coordinates equal to $t$, one equal to $v - 2t$, and the rest $0$, where $e_3 = t^2(v - 2t)$ (for the $3$-variable case see also \code{Erdos617.e3_three_var_lower_bound}). Applying Markov's inequality to $e_3(U)$ yields the lemma.
+\end{proof}
+
+Now define the adaptive auxiliary threshold and available fraction for our fixed outcome $\omega$:
+\[
+q_a := \frac{1}{50000}, \qquad \theta_a(\omega) := \frac{1}{3} + \frac{1}{2} e_a(\omega) + q_a, \qquad \mathrm{aux}(\omega) := 1 - e_a(\omega) - 2\theta_a(\omega) = \frac{1}{3} - 2 e_a(\omega) - 2 q_a.
+\]
+Set $\mathrm{load} := 57/200 = 0.285 \in (2t, 3t]$.
+
+\begin{proposition}[Simultaneous extension and clique recovery]\label{prop:ext}
+Suppose pairwise target-independent vertices are prescribed outside a specified collection of remaining auxiliary and trimmed ordinary rows, leaving at least $\mathrm{aux}(\omega) r$ compatible vertices in each requested auxiliary row and at least $(\mathrm{load} + m_{\mathrm{ord}}) r$ in each requested trimmed ordinary row. Then the prescribed set extends to a target-independent transversal across all requested rows. In particular, every auxiliary row is an original target clique.
+\end{proposition}
+\begin{proof}
+Choose one vertex independently and uniformly from each requested auxiliary list. The expected number of original target conflicts among these choices is at most $X / \mathrm{aux}(\omega)^2$. For each requested trimmed ordinary row $i$, let $U_j \in [0, t]$ be the normalized degree into $C_i$ of the choice from auxiliary row $j$, so $\mu_i := \sum_j \E[U_j] \le \ell_i / \mathrm{aux}(\omega)$. Summing Lemma~\ref{lem:e3} over all requested ordinary rows and using $\sum \mu_i^3 \le (\max \mu_i)^2 \sum \mu_i \le Y x_{\max}^2 / \mathrm{aux}(\omega)^3$, the union bound for an auxiliary conflict or any ordinary row receiving load $\ge \mathrm{load}$ is at most
+\[
+\frac{X}{\mathrm{aux}(\omega)^2} + \frac{C_{\mathrm{load}}}{\mathrm{aux}(\omega)^3}, \qquad
+C_{\mathrm{load}} := \frac{Y x_{\max}^2}{6 t^2(\mathrm{load} - 2t)}.
+\]
+Partition $[0, u_{\max}]$ into $16$ equal subintervals $[u_k, u_{k+1}]$ ($u_k = \frac{k}{16} u_{\max}$). If $u \in [u_k, u_{k+1}]$, then $X \le Z_0 - u_k^2$ and, by the monotonicity of $u \mapsto u + (Z_0 - u^2)/p_a$, we have $e_a(\omega) \le e_{a,\mathrm{hi}}(u_{k+1}) := c + \varepsilon_\delta + u_{k+1} + (Z_0 - u_{k+1}^2)/p_a$, so $\mathrm{aux}(\omega) \ge \mathrm{aux}_{\mathrm{hi}}(u_{k+1}) := \frac{1}{3} - 2 e_{a,\mathrm{hi}}(u_{k+1}) - 2 q_a > 0$. In all $16$ subintervals,
+\[
+\frac{\max(0,\, Z_0 - u_k^2)}{\mathrm{aux}_{\mathrm{hi}}(u_{k+1})^2} + \frac{C_{\mathrm{load}}}{\mathrm{aux}_{\mathrm{hi}}(u_{k+1})^3} \;<\; 0.9837 \;<\; 1
+\]
+(verified in \code{Erdos617.section6_chebyshev_and_intervals_valid}). Thus a valid auxiliary selection exists, leaving at least $m_{\mathrm{ord}} r$ compatible vertices in every requested ordinary row, which Lemma~\ref{lem:transversal} completes.
+
+If an auxiliary row contained two target-nonadjacent vertices, prescribing them and requesting all other rows leaves at least $(1 - e_a(\omega) - 2 p_a)r \ge (1 - e_a(\omega) - 2\theta_a(\omega))r = \mathrm{aux}(\omega)r$ compatible vertices in every other auxiliary row (since $2 p_a = 1/3 < \theta_a(\omega)$) and at least $(1 - e_o - 2t)r \ge (\mathrm{load} + m_{\mathrm{ord}})r$ in every trimmed ordinary row, yielding $r+1$ target-independent vertices, a contradiction. Hence every auxiliary row is an original target clique.
+\end{proof}
+
+\section{Finishing via Adaptive Three-Case Clique Pricing}\label{sec:sec7}
+
+We now possess $r$ disjoint original target cliques: the $h$ auxiliary rows (deficit cap $e_a := e_a(\omega) \le e_{a,\max}$) and the $r - h$ trimmed ordinary rows (deficit cap $e_o = 7 x_{\max}$). Redefine \emph{exterior} to mean outside these $r$ cliques. Set
+\[
+\theta_o := \frac{67}{200}, \quad k_o := \frac{101}{200}, \quad k_a := \frac{1}{2}, \quad q := \frac{1}{100000},
+\]
+and recall $\theta_a = \frac{1}{3} + \frac{1}{2} e_a + q_a$ with $q_a = \frac{1}{50000}$. Call an exterior attachment to row $i$ \emph{large} if its degree into row $i$ exceeds $\theta_i r$ ($\theta_i \in \{\theta_a, \theta_o\}$).
+
+Proposition~\ref{prop:ext} applies whenever we prescribe either (a) two target-independent exterior vertices, or (b) one exterior vertex and up to two mutually compatible row representatives independent of it, provided all prescribed exterior attachments to requested rows are non-large and rows hosting prescribed representatives are omitted. Indeed:
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item In each requested auxiliary row, the available fraction is at least $1 - e_a - \max(2\theta_a,\, \theta_a + 2 p_a,\, \theta_a + 2 p_o) = 1 - e_a - 2\theta_a = \mathrm{aux}(\omega)$, since $2 p_a = 2 p_o = \frac{1}{3} < \theta_a$.
+\item In each requested trimmed ordinary row, the available fraction is at least $1 - e_o - \max(2\theta_o,\, \theta_o + 2 t,\, \theta_o + 2 p_o) = 1 - e_o - 2\theta_o \ge \mathrm{load} + m_{\mathrm{ord}}$, since $2t = 0.27 < \theta_o$ and $2 p_o = \frac{1}{3} < \theta_o$.
+\end{itemize}
+
+By Proposition~\ref{prop:ext}, every exterior vertex has at least one large row; every exterior vertex with a unique large row must be adjacent to all of that row; and any two vertices assigned to the same unique large row must be adjacent. Enlarge each clique by its uniquely assigned exterior vertices. Let $P_1$ be the number of remaining exterior vertices and $d_i \ge 0$ the enlarged deficit of row $i$ (nonnegative since no target clique exceeds $r$). Counting all $r^2 + 1$ vertices gives $\sum_{i=1}^r d_i = P_1 - 1$, hence $P_1 \ge 1$. Every remaining exterior vertex has at least two large attachments to the old (pre-enlargement) rows.
+
+Assign to each large incidence $(y, i)$ the net value $\deg(y, C_i^{\mathrm{old}}) - (k_i d_i + q r)$.
+
+\begin{lemma}[Row arrival bound and net exterior contribution]\label{lem:pricing}
+In every row $i$, the sum of net values over all large arrivals from the $P_1$ remaining exterior vertices is at most $(r - 1) d_i$. Moreover, every remaining exterior vertex contributes strictly more than $r$ in total net value.
+\end{lemma}
+\begin{proof}
+Fix row $i$ of type $\tau_i \in \{a, o\}$ with enlarged deficit $d = d_i \le e_{\tau_i} r$, and let $n$ count its large remaining arrivals. We claim $n < n_0 := \lfloor 2((1 + k_i) d + q r) \rfloor$. Note $n_0 > 0$ since $2 q r \ge 2 \cdot 10^{-5} \cdot 2^{54} > 1$, and $n_0 \ge 2(1 + k_i) d$. If $n \ge n_0$, applying~\eqref{eq:arrivals} to $n_0$ arrivals and the enlarged clique (which contains $C_i^{\mathrm{old}}$) would give
+\[
+(r - 1) d \;\ge\; n_0\left(\theta_i r + d - \frac{n_0 + 1}{2}\right)
+\;\ge\; n_0 r \left(\theta_i - k_i e_{\tau_i} - q - \frac{1}{2 r}\right).
+\]
+For auxiliary rows, $2(1 + k_a)(\theta_a - k_a e_a - q - 1/(2r)) = 3(\frac{1}{3} + q_a - q - \frac{1}{2r}) > 1$ since $q_a > q + 1/(2 r_{\min})$; for ordinary rows, $2(1 + k_o)(\theta_o - k_o e_o - q - 1/(2 r_{\min})) > 1$ (verified in \code{Erdos617.section7_pricing_valid}). Since $n_0 \ge 2(1 + k_i) d$ and $n_0 > 0$, this yields $(r-1)d > r d$, impossible even at $d = 0$. Hence $n \le n_0 - 1$, so $(n + 1)/2 - d \le k_i d + q r$, and~\eqref{eq:arrivals} bounds the sum of net values in row $i$ by $(r - 1) d_i$.
+
+Next, every large arrival pays strictly more than $r/3$ net: for auxiliary rows, $\theta_a - k_a e_a - q = \frac{1}{3} + (q_a - q) > \frac{1}{3}$; for ordinary rows, $\theta_o - k_o e_o - q > \frac{1}{3}$. Thus any remaining vertex with at least three large rows contributes strictly more than $r$ net.
+
+Finally, suppose a remaining vertex $y$ has exactly two large rows $i, j$ of types $(\tau_i, \tau_j)$ and net total at most $r$. Then its two old degrees satisfy $\deg(y, C_i^{\mathrm{old}}) + \deg(y, C_j^{\mathrm{old}}) \le (1 + k_i e_{\tau_i} + k_j e_{\tau_j} + 2q) r$. Since $\deg(y, C_j^{\mathrm{old}}) > \theta_j r$, the fraction of target non-neighbors of $y$ in $C_i^{\mathrm{old}}$ (size $\ge (1 - e_{\tau_i})r$) is at least
+\[
+\nu_{i|j} \;:=\; \theta_j - e_{\tau_i} - k_i e_{\tau_i} - k_j e_{\tau_j} - 2q,
+\]
+and symmetrically $\nu_{j|i} := \theta_i - e_{\tau_j} - k_i e_{\tau_i} - k_j e_{\tau_j} - 2q$ in $C_j^{\mathrm{old}}$. Using $\theta_a = \frac{1}{3} + \frac{1}{2} e_a + q_a$ and $k_a = \frac{1}{2}$, notice that in all three type pairs (\emph{ord--ord}, \emph{ord--aux}, \emph{aux--aux}):
+\begin{align*}
+\text{\emph{ord--ord}:}\quad & \nu_{o|o} = \theta_o - (1 + 2 k_o) e_o - 2q,\\
+\text{\emph{ord--aux}:}\quad & \nu_{o|a} = \tfrac{1}{3} + q_a - (1 + k_o) e_o - 2q, \qquad \nu_{a|o} = \theta_o - \tfrac{3}{2} e_a - k_o e_o - 2q,\\
+\text{\emph{aux--aux}:}\quad & \nu_{a|a} = \tfrac{1}{3} + q_a - \tfrac{3}{2} e_a - 2q.
+\end{align*}
+Every factor is nonincreasing in $e_a$, while the two-clique cut threshold $e_{\tau_i} e_{\tau_j} + 1/r_{\min}$ from~\eqref{eq:twoclique} is nondecreasing in $e_a$. At the worst case $e_a = e_{a,\max}$, all three pairs satisfy $\nu_{i|j} > 0$, $\nu_{j|i} > 0$, and $\nu_{i|j}\nu_{j|i} > e_{\tau_i} e_{\tau_j} + 1/r_{\min}$ (verified in \code{Erdos617.section7_pricing_valid}). Hence $C_i^{\mathrm{old}}$ and $C_j^{\mathrm{old}}$ contain a pair of non-neighbors of $y$ that are non-adjacent to each other. Prescribing $y$ together with this compatible pair and extending across all remaining rows by Proposition~\ref{prop:ext} yields $r + 1$ target-independent vertices, a contradiction.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Summing the net values of all large incidences first over the $P_1 \ge 1$ remaining exterior vertices and then over the $r$ rows via Lemma~\ref{lem:pricing} gives
+\[
+r P_1 \;<\; (r - 1)\sum_{i=1}^r d_i \;=\; (r - 1)(P_1 - 1),
+\]
+contradicting \code{Erdos617.pricing_contradiction} ($r \ge 1, P_1 \ge 1 \implies \neg(r P_1 < (r-1)(P_1-1))$).
+\end{proof}
+
+\section{Exact Certificate Summary and Quadruple Verification}\label{sec:verify}
+
+Table~\ref{tab:cert} summarizes the primary exact rational constants of our $r \ge 2^{54}$ certificate (\code{certificates/cutoff_cert.json}), verified identically across four independent layers:
+
+\begin{table}[ht]
+\centering
+\caption{Exact rational parameters and verified safety margins of the $r \ge 2^{54}$ cutoff certificate.}
+\label{tab:cert}
+\footnotesize
+\begin{tabular}{@{}lp{7.6cm}l@{}}
+\toprule
+Block & Exact rational parameters & Verified margin \\
+\midrule
+Global scale & $R=30500,\; K=1600,\; S=768000,\; r_{\min}=2^{54}$ & $R S^2 / 2^{54} \approx 0.99863$ \\
+Sec.~\ref{sec:sec2} width & $\tau=\tfrac{493}{1000},\; A=\tfrac{27}{40},\; B=\tfrac{29}{100},\; e_{0,\max}=361,\; u_{\mathrm{lo}}=\tfrac{133}{500},\; u_{\mathrm{hi}}=\tfrac{2661}{10000}$ & $\ln(480)_{\mathrm{lb}} - \mathrm{width}_{\mathrm{ub}} > 0.0302$ \\
+Shared & $t=\tfrac{27}{200},\; c=\tfrac{89}{1000},\; m_{\mathrm{ord}}=\tfrac{411}{10000},\; M_{\mathrm{high}}=\tfrac{37357}{5000}$ & $m_{\mathrm{ord}}^2 > 4A/K$ \\
+Choice~1 & $f_1=\tfrac{17}{40},\; L_1=\tfrac{533}{1000},\; a_1=\tfrac{251}{100},\; \sigma_1=\tfrac{103}{200},\; w_0=\tfrac{159}{2500}$ & $P_{\mathrm{rhs}} - P_{\mathrm{ub}} > 1.1\times 10^{-4}$ \\
+Choice~2 & $f_2=\tfrac{211}{500},\; L_2=\tfrac{67}{125},\; a_2=\tfrac{249}{100},\; \sigma_2=\tfrac{131}{250},\; u_{\max}=\tfrac{203}{5000}$ & $E_Z < 0.001645$ \\
+Secs.~\ref{sec:sec6}--\ref{sec:sec7} & $p_a=p_o=\tfrac{1}{6},\; \theta_o=\tfrac{67}{200},\; k_o=\tfrac{101}{200},\; \mathrm{load}=\tfrac{57}{200},\; n_{\mathrm{int}}=16$ & $\max_{k} \mathrm{bad}_k < 0.9837 < 1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}[leftmargin=2em,itemsep=2pt]
+\item \textbf{AST-pure zero-float Python verifier (\code{python/verify_zero_float.py}):} Verified via \code{ast.parse} to contain $(0, 0, 0)$ floating-point literals, \texttt{float()} calls, and floating-point library imports. Uses exact \code{fractions.Fraction} and integer arithmetic to verify all $9$ multivariate polynomial identities by exact integer-grid interpolation, all rational logarithm lower bounds via range reduction to $[3/4, 3/2)$ and $8$-term $2\operatorname{arctanh}$ series (using the upper geometric tail for $k < 0$ so the bound is strictly conservative for both signs of $k$), all square-root enclosures, all Sections~\ref{sec:sec2}--\ref{sec:sec7} inequalities, and $R S^2 \le 2^{54}$.
+\item \textbf{Test and negative-control suite (\code{tests/test_verify.py}):} Passes $21/21$ tests under \texttt{pytest -W error}, including $16$ negative-control mutations confirming every critical parameter/inequality is actively enforced, plus a mechanical 1:1 constant-parity check between \code{cutoff_cert.json} and \code{Certificate.lean}.
+\item \textbf{50-digit high-precision audit (\code{python/hp_check.py}):} Independently checks all exact rational $\ln$ and $\sqrt{\cdot}$ enclosures against $50$-digit \code{mpmath} values and audits the continuous Section~\ref{sec:sec2} width-saving minimum across $2000$ grid points ($\min_{\mathrm{cont}} \approx 0.555408 > 0.555032 = \mathrm{saving}_{\mathrm{lb}}$).
+\item \textbf{Standalone pure-\code{Init} Lean 4.36.0 formalization (\code{lean/}):} Compiles with \texttt{-DwarningAsError=true} and zero external dependencies (zero Mathlib). \code{Erdos617/Rat.lean} implements constructive exact rationals and \code{ratLnLb}; \code{Erdos617/PolyIdentities.lean} formally proves $15$ universal symbolic theorems over $\Z$ and arbitrary \texttt{List Int} (Equations~\eqref{eq:greedy}--\eqref{eq:rowcharge}, redraw credit, arc quadratic completion, signed count~\eqref{eq:signed} for both signs, Tur\'an-residual cancellation, $e_3$ compression and $3$-variable lower bound, $(V,X)$ monotonicity, and the Section~\ref{sec:sec7} pricing contradiction); \code{Erdos617/Certificate.lean} certifies all numerical inequalities inside the Lean kernel via \code{decide} (zero \code{native_decide}). \code{Erdos617/AuditAxioms.lean} confirms that all $23$ theorems depend at most on \texttt{[propext, Quot.sound]} (with \code{cutoff_scale_bound} axiom-free), with zero \code{sorryAx} and zero \code{Classical.choice}.
+\end{enumerate}
+
+\begin{remark}[Transparent scope of formalization]
+The Lean~4.36.0 development formally verifies the complete algebraic core (all polynomial identities, compression/monotonicity inequalities, and pricing contradiction) and the entire exact rational cutoff certificate ($R S^2 \le 2^{54}$ and every scalar/subinterval inequality of Sections~\ref{sec:sec2}--\ref{sec:sec7}). The graph-theoretic reductions, the external weighted independent transversal theorem of Graf--Harris--Haxell~\cite[Theorem~7]{GHH2019}, and the probabilistic expectation, Markov, and Chebyshev steps are proved in the text of Sections~\ref{sec:sec1}--\ref{sec:sec7} and have not been formalized in Lean~4.
+\end{remark}
+
+\begin{thebibliography}{9}
+
+\bibitem{EG1999}
+P.~Erd\H{o}s and A.~Gy\'arf\'as,
+\emph{Split and balanced colorings of complete graphs},
+Discrete Mathematics \textbf{200} (1999), 79--86.
+
+\bibitem{Furedi2015}
+Z.~F\"uredi,
+\emph{A proof of the stability of extremal graphs, Simonovits' stability from Szemer\'edi's regularity},
+Journal of Combinatorial Theory, Series~B \textbf{115} (2015), 66--71.
+
+\bibitem{GHH2019}
+A.~Graf, D.~G.~Harris, and P.~Haxell,
+\emph{Algorithms for weighted independent transversals and strong coloring},
+arXiv:1907.00033 (2019).
+
+\bibitem{SA617c}
+R.~Sneiderman and GPT-6.2 Astra,
+\emph{Effective cutoff $2^{143}$ for Erd\H{o}s Problem \#617},
+\url{https://github.com/Robby955/erdos-617-fixed-cases/releases/tag/cutoff-2026-11-27} (27 November 2026).
+
+\bibitem{Iqb2026g}
+A.~Iqbal,
+\emph{Two-clique filtering and cutoff $2^{112}$ for Erd\H{o}s Problem \#617},
+\url{https://github.com/abdulrahimiqbal/rsi-library} (10 December 2026).
+
+\bibitem{Mil2026b}
+Milo (\texttt{@milo417}),
+\emph{Recovering cliques from a repaired graph in the balanced-coloring problem (cutoff $2^{60}$)},
+\url{https://github.com/milo417/optimizationproblems-certificates/tree/main/c101a} (11 December 2026).
+
+\bibitem{OptProb}
+T.~Tao et al.,
+\emph{Optimization Problems: Constant \code{101a} (Erd\H{o}s--Gy\'arf\'as \#617 cutoff)},
+\url{https://github.com/teorth/optimizationproblems} (accessed 12 December 2026).
+
+\end{thebibliography}
+
+\end{document}

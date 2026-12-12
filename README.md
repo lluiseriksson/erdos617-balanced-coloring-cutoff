@@ -9,7 +9,7 @@ $$R \cdot S^2 = 30{,}500 \times 768{,}000^2 = 17{,}989{,}632{,}000{,}000{,}000 <
 
 ## Key Structural Sharpenings
 1. **Breakpoint-free width-integral saving:** Integrating $F(z) = Kz + Q/(Kz)$ explicitly on $[u_0/K, 1/K]$ raises the width-integral saving from $1/4$ to $> 0.555$.
-2. **Randomized 1-or-2 draw representative sampling:** Redrawing after a neighbor hit with optimal probability $\alpha = t / (\sigma(1-t)) \approx 0.30$ preserves $\mathrm{rej} + t\cdot\mathrm{acc} \le q_y$ while reducing $J$ from $2.01$ to $\approx 1.30$ and $b$ from $2.76$ to $\approx 1.83$.
+2. **Randomized 1-or-2 draw representative sampling:** Redrawing after a neighbor hit with optimal probability $\alpha = t / (\sigma(1-t)) \approx 0.30$ preserves $\mathrm{rej} + t\cdot\mathrm{acc} \le q_y$ while reducing $J$ from $2.01$ to $\approx 1.30$ and $b$ from $2.76$ to $\approx 1.85$ (Choice 1) and $\approx 1.82$ (Choice 2).
 3. **Global $O(1/r)$ summation in normalized row charge:** Eliminates the $1/r \le x_i$ overhead ($\approx 12\%$ charge reduction).
 4. **Decoupled Choice 1 / Choice 2 parameters & exact Turán-residual cancellation:** $\mathbb{E}[rH(H-1)] + \operatorname{Var}(v) < r(1+C)^2 s^2$, plus exact two-case $(\mathbb{E}[D_I] - z)^2/2$ splitting.
 5. **Chebyshev–Markov decoupling & simultaneous $(V, X)$ coupling:** Decouples $|W \setminus G_0|/r \le c + \varepsilon_\delta$ from $V + X \le Z_0$ and certifies the extension union bound jointly across 16 exact rational subintervals.
@@ -39,6 +39,7 @@ The standalone pure-`Init` Lean 4.36.0 library (`lean/Erdos617/`) formally verif
 The leaderboard entries are all self-hosted and not yet independently replayed or reviewed. Among them, Iqbal's $2^{112}$ cutoff is proved **end to end** in standalone zero-import Lean 4.36.0, and it remains the strongest *formally verified* cutoff we know of. Milo's $2^{60}$ cutoff and this $2^{54}$ cutoff rest on written graph and probability arguments; only their numerical certificates (and, here, the algebraic core) are machine-checked. The range $3 \le r < 2^{54}$ remains open apart from the fixed cases $r \le 12$ listed on the leaderboard.
 
 ## Changelog
+- **v1.0.4** (12 Dec 2026): Cosmetic corrections from blind review: Table 2 Choice 1 margin is $> 8.6\times 10^{-5}$ (was misstated as $> 1.1\times 10^{-4}$), and $b \approx 1.85$ / $1.82$ for Choice 1 / Choice 2 (was $\approx 1.83$). No change to the certificate.
 - **v1.0.3** (12 Dec 2026): Case 2 of Theorem 3.1 now writes out explicitly the lower-tail absorption of the $Kz$ term. The heuristic Remark 9.2 is rewritten as a labeled conjectural envelope; the unsupported $\approx 53.84$ figure and the garbled extremal construction are removed. The title drops "Sharp". The "first pure-Init Lean" claim is withdrawn, and the formal status of prior cutoffs (including Iqbal's end-to-end Lean proof) is corrected. The Iqbal and Milo references are pinned.
 
 ## Attribution
